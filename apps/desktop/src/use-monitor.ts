@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { desktop, peer, type Workspace } from "./api";
+import { t } from "./i18n";
 import { skillChoices } from "./kept";
 import { assignments } from "./library";
 import { address, managed } from "./machines";
@@ -30,7 +31,7 @@ export function useMonitor({ api, destination, session }: Workspace) {
       pending = pending.then(async () => {
         if (live) await invoke("save_intent", { session, choices: skillChoices("This Mac") });
       }).catch(() => {
-        if (live) fail("The CLI could not read your skill choices. Check permissions and reopen the app.");
+        if (live) fail(t("The CLI could not read your skill choices. Check permissions and reopen the app."));
       });
     };
     const events = ["kept-changed", "library-changed", "storage"];
@@ -73,7 +74,7 @@ export function useMonitor({ api, destination, session }: Workspace) {
     void invoke("watch_machines", { enabled }).catch(() => {
       if (!live) return;
       toggle(false);
-      fail("Could not change file watching. Check file permissions and try again.");
+      fail(t("Could not change file watching. Check file permissions and try again."));
     });
     return () => { live = false; };
   }, [enabled]);
@@ -86,7 +87,7 @@ export function useMonitor({ api, destination, session }: Workspace) {
     const active = () => live && storage.getItem(enabledKey) === "yes";
     const notify = async (repaired: boolean) => {
       await invoke("monitor_alert", { repaired }).catch(() => {
-        if (live) fail("Could not send a notification. Check macOS notification settings.");
+        if (live) fail(t("Could not send a notification. Check macOS notification settings."));
       });
     };
     const repair = async () => {
@@ -97,10 +98,10 @@ export function useMonitor({ api, destination, session }: Workspace) {
       if (!(await takeStored(approvalKey, raw)) || !active()) return;
       try {
         await invoke<Receipt>("approved_repair", { session, approval: wanted });
-        record("Applied one approved repair. Review or undo it in Activity → History on this Mac.");
+        record(t("Applied one approved repair. Review or undo it in Activity → History on this Mac."));
         if (active()) await notify(true);
       } catch {
-        record("Could not confirm the approved repair. Check Activity → Problems and preview again.");
+        record(t("Could not confirm the approved repair. Check Activity → Problems and preview again."));
         if (active()) await notify(false);
       }
     };
@@ -112,8 +113,8 @@ export function useMonitor({ api, destination, session }: Workspace) {
         return report(await respectChoices(health, skillChoices(host)), wanted);
       } catch {
         return { keys: ["unknown"], details: [target
-          ? "Unknown. Check SSH access and the installed build."
-          : "Unknown. Could not read this Mac."] };
+          ? t("Unknown. Check SSH access and the installed build.")
+          : t("Unknown. Could not read this Mac.")] };
       }
     }
     async function run(all: boolean) {
@@ -148,7 +149,7 @@ export function useMonitor({ api, destination, session }: Workspace) {
           if (alert && active()) await notify(false);
         }
       } catch {
-        if (live) fail("Could not read the library. Checks are incomplete.");
+        if (live) fail(t("Could not read the library. Checks are incomplete."));
       } finally {
         running = false;
         if (live) setChecking(false);

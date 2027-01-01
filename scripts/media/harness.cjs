@@ -50,8 +50,8 @@ const GATEWAY_STATUS = {
   connectors: CONNECTORS.map(([id, name, tools]) => ({ id, name, status: "connected", tools })),
 };
 
-async function start({ reseed = true, gateway = true } = {}) {
-  if (reseed) execFileSync(process.execPath, [path.join(__dirname, "seed.cjs"), STATE], { stdio: ["ignore", "ignore", "inherit"] });
+async function start({ reseed = true, gateway = true, language = "en" } = {}) {
+  if (reseed) execFileSync(process.execPath, [path.join(__dirname, "seed.cjs"), STATE, language], { stdio: ["ignore", "ignore", "inherit"] });
   const home = fs.realpathSync(path.join(STATE, "maya"));
   const vite = [path.join(APP, "apps/desktop/node_modules/vite/bin/vite.js"), path.join(APP, "node_modules/vite/bin/vite.js")].find((f) => fs.existsSync(f));
   const base = `http://localhost:${PORT}`;
@@ -64,7 +64,7 @@ async function start({ reseed = true, gateway = true } = {}) {
 
   /** A page of the app. Paths of the demo home read as /Users/maya. */
   async function open(theme, { scale = 2, width = 1280, height = 800, storage = {} } = {}) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, locale: "en-US", reducedMotion: "reduce" });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, locale: language === "en" ? "en-US" : language, reducedMotion: "reduce" });
     await ctx.addInitScript((s) => { if (!sessionStorage.seeded) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); sessionStorage.seeded = "1"; } },
       { "onboarding-dismissed": "yes", theme, "managed-destinations": JSON.stringify([{ host: "mac-studio", port: null }, { host: "build-server", port: null }]), ...storage });
     const there = (t) => t.split(home).join(SHOWN_HOME);
@@ -92,7 +92,7 @@ async function start({ reseed = true, gateway = true } = {}) {
   }
 
   async function dashboard(theme, { scale = 2, width = 1280, height = 800 } = {}) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, locale: "en-US", reducedMotion: "reduce" });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, locale: language === "en" ? "en-US" : language, reducedMotion: "reduce" });
     return ctx.newPage();
   }
 
@@ -112,7 +112,7 @@ function chrome() {
   const style = document.createElement("style");
   style.textContent = "*{scrollbar-width:none!important;scrollbar-gutter:auto!important}*::-webkit-scrollbar{display:none}";
   document.head.append(style);
-  const bar = document.querySelector('nav[aria-label="Sidebar"] [data-tauri-drag-region]');
+  const bar = document.querySelector('nav[data-sidebar] [data-tauri-drag-region]');
   if (!bar) return;
   const r = bar.getBoundingClientRect();
   const lights = document.createElement("div");

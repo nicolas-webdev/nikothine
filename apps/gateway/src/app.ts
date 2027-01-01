@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { DEVICE_TTL, FRESH_TTL } from "./account";
 import { admin } from "./admin";
-import { closedPage, previewPage, wantsPage } from "./closed";
+import { closedPage, previewPage, requestLocale, wantsPage } from "./closed";
 import type { ConfigProblem } from "./config";
 import { safeEqual } from "./crypto";
+import { messages, type Locale } from "./i18n";
 import { Gateway, type GatewayOptions } from "./gateway";
 import { handleMcp } from "./mcp";
 import { OAuthError, RESOURCE_PATH, SERVER_PATH } from "./oauth";
@@ -30,7 +31,7 @@ const SECURITY: Record<string, string> = {
   "cache-control": "no-store",
 };
 
-const HTML = `<!doctype html><html lang="en"><head><meta name="gateway-signin" content="SIGNIN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><title>nikothine gateway</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/app.css"><script src="/assets/app.js" defer></script></head><body><div id="app"></div><noscript>The dashboard needs JavaScript.</noscript></body></html>`;
+const HTML = (locale: Locale, signin: string) => `<!doctype html><html lang="${locale}"><head><meta name="gateway-signin" content="${signin}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><title>${messages(locale).title}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/app.css"><script src="/assets/app.js" defer></script></head><body><div id="app"></div><noscript>${messages(locale).noscript}</noscript></body></html>`;
 
 function finish(res: Response, secure: boolean) {
   const out = new Response(res.body, res);
@@ -52,7 +53,10 @@ function asset(pathname: string, assets: Assets): Response | null {
 /** Answers while the gateway refuses to serve. Browsers get an explanation, programs JSON. */
 export function closedResponse(req?: Request, problems: ConfigProblem[] = [], assets?: Assets, preview?: { production: string | null }) {
   if (req) {
-    if (wantsPage(req)) return finish(html(preview ? previewPage(preview.production) : closedPage(problems), 503), true);
+    if (wantsPage(req)) {
+      const locale = requestLocale(req);
+      return finish(html(preview ? previewPage(preview.production, locale) : closedPage(problems, locale), 503), true);
+    }
     const a = assets && (req.method === "GET" || req.method === "HEAD") ? asset(new URL(req.url).pathname, assets) : null;
     if (a) return finish(a, true);
   }
@@ -135,8 +139,9 @@ export function createApp(options: GatewayOptions, assets: Assets = { js: "", cs
 
   const csrfFor = (session: string) => g.keys.sign(`csrf:${session}`);
   // Tells the sign-in page which kind of password to ask for.
-  const shell = HTML.replace("SIGNIN", options.password ? (options.adminPassword ? "both" : "password") : "key");
-  const page = () => html(shell);
+  const signin = options.password ? (options.adminPassword ? "both" : "password") : "key";
+  // A choice made in the dashboard is only known to the browser, which applies it on top of this.
+  const page = (req: Request) => html(HTML(requestLocale(req), signin));
 
   async function session(req: Request): Promise<string | null> {
     const raw = cookieOf(req, cookieName);
@@ -230,12 +235,12 @@ export function createApp(options: GatewayOptions, assets: Assets = { js: "", cs
         if (issuer !== self) return redirect(`${issuer}${pathname}${search}`);
         // A cross-site navigation arrives without the SameSite=Strict cookie. The page itself
         // needs none; its same-origin API calls carry the cookie and do all the checking.
-        return page();
+        return page(req);
       }
       case CALLBACK_PATH:
         // Same as the consent page: the code is exchanged by a same-origin call from the page.
         allow(req, "GET", "HEAD");
-        return page();
+        return page(req);
       case "/oauth/register":
         allow(req, "POST");
         return oauth(async () => Response.json(g.oauth.register(await readJson(req, 16_000), ip), { status: 201 }));
@@ -305,7 +310,7 @@ export function createApp(options: GatewayOptions, assets: Assets = { js: "", cs
     if (PAGES.test(pathname)) {
       allow(req, "GET", "HEAD");
       if (options.mcpOrigin && self === options.mcpOrigin) return redirect(`${g.origin}${pathname}${search}`);
-      return page();
+      return page(req);
     }
     throw notFound();
   }

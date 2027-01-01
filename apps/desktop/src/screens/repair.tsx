@@ -1,3 +1,4 @@
+import { composing } from "../keyboard";
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Data } from "../app";
 import { useMachine } from "../api";
@@ -5,7 +6,8 @@ import { address } from "../machines";
 import { AskPart, Command, askFooter, useAdvisor } from "../ask";
 import { Change } from "../edits";
 import { Dialog } from "../dialog";
-import { PreviewBox, useLook } from "../preview";
+import { backendText, rich, t } from "../i18n";
+import { PreviewBox, period, useLook } from "../preview";
 import { type Place, evidence } from "../evidence";
 import type { Held } from "../intent";
 import { type Issue, type ShowRepairs, SHOW_REPAIRS, WAYS, canApply, hasRepair, isSafe, narrow, personal, wayOut, wayOutWhy } from "../issues";
@@ -22,7 +24,7 @@ import { AGENT, STATE, day, list, number, ownerName, plural, short } from "../wo
 
 /** A full stop, unless the text already ends with one. */
 function end(text: string): string {
-  return /[.!?…]$/.test(text.trimEnd()) ? "" : ".";
+  return /[.!?…。！？]$/.test(text.trimEnd()) ? "" : period(text);
 }
 
 /** A sentence that ends with a full stop, once. */
@@ -54,13 +56,13 @@ export function Repair(data: Data & { route: Route }) {
   if (missing) {
     return (
       <div className="mx-auto w-full max-w-[920px] px-6 pt-4">
-        <Title>Problems</Title>
+        <Title>{t("Problems")}</Title>
         <EmptyState
           art="search"
-          title="This problem is gone"
-          actions={<Button main icon="repair" onClick={() => { location.hash = link(["repair"]); }}>Show all problems</Button>}
+          title={t("This problem is gone")}
+          actions={<Button main icon="repair" onClick={() => { location.hash = link(["repair"]); }}>{t("Show all problems")}</Button>}
         >
-          It was repaired, ignored, or cleared by a newer scan.
+          {t("It was repaired, ignored, or cleared by a newer scan.")}
         </EmptyState>
       </div>
     );
@@ -68,7 +70,7 @@ export function Repair(data: Data & { route: Route }) {
   return <Overview {...data} />;
 }
 
-const TONE: Record<string, "neutral" | "loaded" | "limited"> = { "Safe to apply": "loaded", "Look first": "limited", "Review copies": "limited" };
+const TONE: Record<string, "neutral" | "loaded" | "limited"> = { [t("Safe to apply")]: "loaded", [t("Look first")]: "limited", [t("Review copies")]: "limited" };
 
 /** Every open problem, to narrow down by agent and by repair, and those you ignored. */
 function Overview(data: Data) {
@@ -96,41 +98,41 @@ function Overview(data: Data) {
     <div className="h-full overflow-y-auto px-8 pt-3 pb-8">
       <div className="mx-auto w-full max-w-[920px]">
         <Title
-          about="What stops or limits your skills. Every repair shows its changes first and can be undone."
+          about={t("What stops or limits your skills. Every repair shows its changes first and can be undone.")}
           aside={
             safe.length > 0 && (
-              <Button main icon="check" disabled={changes.busy} title="Each one can be undone" onClick={() => changes.apply(safe)}>
-                {changes.busy ? "Applying…" : `Apply ${plural(safe.length, "safe repair")}`}
+              <Button main icon="check" disabled={changes.busy} title={t("Each one can be undone")} onClick={() => changes.apply(safe)}>
+                {changes.busy ? t("Applying…") : t("Apply {repairs}", { repairs: plural(safe.length, "safe repair") })}
               </Button>
             )
           }
         >
-          Problems
+          {t("Problems")}
         </Title>
         {changes.error && (
-          <p role="alert" className="mb-3 text-[13px] leading-5 text-blocked">Not everything was repaired. {stop(changes.error)}</p>
+          <p role="alert" className="mb-3 text-[13px] leading-5 text-blocked">{t("Not everything was repaired. {error}", { error: stop(backendText(changes.error)) })}</p>
         )}
         {issues.length === 0 ? (
-          <Notice good title="There is nothing to repair">
+          <Notice good title={t("There is nothing to repair")}>
             {kept.length > 0
-              ? "What you changed is listed below and in History. You can take each change back."
-              : "nikothine found no problems in your skills and instructions. It lists a problem here when a later scan finds one."}
+              ? t("What you changed is listed below and in History. You can take each change back.")
+              : t("nikothine found no problems in your skills and instructions. It lists a problem here when a later scan finds one.")}
           </Notice>
         ) : (
           <>
             <p className="mb-3 text-[13px] leading-5">
               <b className="font-semibold">{plural(issues.length, "open problem")}</b>
               <span className="text-soft">
-                {blocked > 0 && <>{" · "}<span className="text-blocked">{number(blocked)} {blocked === 1 ? "blocks" : "block"}</span></>}
-                {" · "}{number(repairable)} with a repair from nikothine
-                {ignored.length > 0 && ` · ${number(ignored.length)} ignored`}
+                {blocked > 0 && <>{" · "}<span className="text-blocked">{blocked === 1 ? t("{count} blocks", { count: number(blocked) }) : t("{count} block", { count: number(blocked) })}</span></>}
+                {" · "}{t("{count} with a repair from nikothine", { count: number(repairable) })}
+                {ignored.length > 0 && ` · ${t("{count} ignored", { count: number(ignored.length) })}`}
               </span>
             </p>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <label className="relative shrink-0">
-                <span className="sr-only">Agent</span>
+                <span className="sr-only">{t("Agent")}</span>
                 <select value={chosen ?? ""} onChange={(e) => setAgent(e.target.value)} className="field-control cursor-pointer appearance-none pr-7">
-                  <option value="">All agents</option>
+                  <option value="">{t("All agents")}</option>
                   {scan.agents.map((a) => (
                     <option key={a.id} value={a.id}>{a.name} ({number(issues.filter((i) => i.agents.includes(a.id)).length)})</option>
                   ))}
@@ -138,9 +140,9 @@ function Overview(data: Data) {
                 <Icon name="down" className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-soft" />
               </label>
               <Segmented<ShowRepairs>
-                label="Repair"
+                label={t("Repair")}
                 value={show}
-                options={{ all: "All", repair: `Has a repair (${number(repairable)})`, none: `No repair yet (${number(issues.length - repairable)})` }}
+                options={{ all: t("All"), repair: t("Has a repair ({count})", { count: number(repairable) }), none: t("No repair yet ({count})", { count: number(issues.length - repairable) }) }}
                 onChange={setShow}
               />
               <div className="relative min-w-[150px] flex-1 sm:max-w-[240px]">
@@ -150,21 +152,22 @@ function Overview(data: Data) {
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => {
+                    if (composing(e.nativeEvent)) return;
                     if (e.key === "Escape" && text) {
                       e.preventDefault();
                       setText("");
                     }
                   }}
-                  aria-label="Filter problems by title or skill"
-                  placeholder="Filter by title or skill"
+                  aria-label={t("Filter problems by title or skill")}
+                  placeholder={t("Filter by title or skill")}
                   className="quiet-input w-full pl-8 [&::-webkit-search-cancel-button]:hidden"
                 />
               </div>
-              {narrowed && <span role="status" className="ml-auto text-[12px] text-soft tabular-nums">{number(shown.length)} of {number(issues.length)}</span>}
+              {narrowed && <span role="status" className="ml-auto text-[12px] text-soft tabular-nums">{t("{shown} of {total}", { shown: number(shown.length), total: number(issues.length) })}</span>}
             </div>
             {shown.length === 0 ? (
-              <EmptyState art="search" title="No problem fits" actions={<Button onClick={reset}>Show all problems</Button>}>
-                {chosen ? `${AGENT[chosen]} has no open problem of this kind.` : "Change the filter to see more."}
+              <EmptyState art="search" title={t("No problem fits")} actions={<Button onClick={reset}>{t("Show all problems")}</Button>}>
+                {chosen ? t("{agent} has no open problem of this kind.", { agent: AGENT[chosen] }) : t("Change the filter to see more.")}
               </EmptyState>
             ) : (
               <ul className="card @container overflow-hidden">
@@ -181,9 +184,9 @@ function Overview(data: Data) {
         <PluginAction {...data} />
         {warnings.length > 0 && (
           <section aria-labelledby="authors">
-            <Heading aside={number(warnings.length)}><span id="authors">Warnings for skill authors</span></Heading>
+            <Heading aside={number(warnings.length)}><span id="authors">{t("Warnings for skill authors")}</span></Heading>
             <p className="mb-2.5 max-w-[70ch] text-[13px] leading-[18px] text-soft">
-              These concern skills that a plugin, an installer or an agent maintains. Only their authors can solve them, so they are not counted as open problems.
+              {t("These concern skills that a plugin, an installer or an agent maintains. Only their authors can solve them, so they are not counted as open problems.")}
             </p>
             <ul className="card @container overflow-hidden">
               {warnings.map((issue) => <li key={issue.key}><ProblemRow issue={issue} /></li>)}
@@ -193,17 +196,16 @@ function Overview(data: Data) {
         {issues.length > 0 && <Ways />}
         {ignored.length > 0 && (
           <section aria-labelledby="ignored">
-            <Heading aside={number(ignored.length)}><span id="ignored">Ignored by you</span></Heading>
+            <Heading aside={number(ignored.length)}><span id="ignored">{t("Ignored by you")}</span></Heading>
             <p className="mb-2.5 max-w-[70ch] text-[13px] leading-[18px] text-soft">
-              They are not counted here or on Home. One comes back by itself when it touches another skill or agent, or when it
-              starts to block.
+              {t("They are not counted here or on Home. One comes back by itself when it touches another skill or agent, or when it starts to block.")}
             </p>
             <ul className="card">
               {ignored.map((issue) => (
                 <li key={issue.key} className="flex min-h-10 items-center gap-3 px-3.5 py-1.5">
                   <IssueMark issue={issue} />
-                  <a href={link(["repair", issue.key])} className="min-w-0 flex-1 text-[13px] leading-5 hover:underline">{issue.title}</a>
-                  <Button size="sm" variant="ghost" onClick={() => data.heed(issue)}>Stop ignoring</Button>
+                  <a href={link(["repair", issue.key])} className="min-w-0 flex-1 text-[13px] leading-5 hover:underline">{backendText(issue.title)}</a>
+                  <Button size="sm" variant="ghost" onClick={() => data.heed(issue)}>{t("Stop ignoring")}</Button>
                 </li>
               ))}
             </ul>
@@ -211,16 +213,15 @@ function Overview(data: Data) {
         )}
         {settled.length > 0 && (
           <section aria-labelledby="settled">
-            <Heading aside={number(settled.length)}><span id="settled">Kept as is</span></Heading>
+            <Heading aside={number(settled.length)}><span id="settled">{t("Kept as is")}</span></Heading>
             <p className="mb-2.5 max-w-[70ch] text-[13px] leading-[18px] text-soft">
-              You decided on these differences in Sync or in the Library. They are not counted here or on Home, and the
-              repair for skills that are out of sync leaves them alone.
+              {t("You decided on these differences in Sync or in the Library. They are not counted here or on Home, and the repair for skills that are out of sync leaves them alone.")}
             </p>
             <ul className="card">
               {settled.map((issue) => (
                 <li key={issue.key} className="flex min-h-10 items-center gap-3 px-3.5 py-1.5">
                   <Icon name="check" className="size-3.5 shrink-0 text-soft" />
-                  <a href={link(["repair", issue.key])} className="min-w-0 flex-1 text-[13px] leading-5 hover:underline">{issue.title}</a>
+                  <a href={link(["repair", issue.key])} className="min-w-0 flex-1 text-[13px] leading-5 hover:underline">{backendText(issue.title)}</a>
                   <Logos agents={issue.agents} />
                 </li>
               ))}
@@ -229,13 +230,13 @@ function Overview(data: Data) {
         )}
         {kept.length > 0 && (
           <section aria-labelledby="recent">
-            <Heading aside={kept.length > 5 ? <a href={link(["activity"])} className="font-medium text-accent hover:underline">See all in History</a> : undefined}><span id="recent">Done recently</span></Heading>
+            <Heading aside={kept.length > 5 ? <a href={link(["activity"])} className="font-medium text-accent hover:underline">{t("See all in History")}</a> : undefined}><span id="recent">{t("Done recently")}</span></Heading>
             <ul className="card">
               {kept.slice(0, 5).map((r) => (
                 <li key={r.id}>
                   <a href={link(["repair", r.id])} className="flex min-h-10 items-center gap-3 px-3.5 py-1.5 hover:bg-hover">
                     <Icon name="check" className="size-3.5 shrink-0 text-loaded" />
-                    <span className="min-w-0 flex-1 text-[13px] leading-5">{r.title}</span>
+                    <span className="min-w-0 flex-1 text-[13px] leading-5">{backendText(r.title)}</span>
                     <span className="shrink-0 text-[12px] text-soft tabular-nums">{day(r.at)}</span>
                     <Icon name="next" className="size-3.5 shrink-0 text-soft" />
                   </a>
@@ -249,6 +250,8 @@ function Overview(data: Data) {
   );
 }
 
+const fixWith = (agent: string) => t("Fix with {agent}", { agent });
+
 /** One session with an agent for everything that is open. */
 function Together({ scan, instructions, issues, home }: Data) {
   const [said, say] = useState<string | null>(null);
@@ -258,11 +261,11 @@ function Together({ scan, instructions, issues, home }: Data) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
       <div className="flex flex-wrap gap-2">
-        <OpenAgent verb="Fix with" scan={scan} text={text} say={say} />
-        <Copy text={text}>Copy prompt</Copy>
+        <OpenAgent label={fixWith} scan={scan} text={text} say={say} />
+        <Copy text={text}>{t("Copy prompt")}</Copy>
       </div>
       <p role="status" className="min-w-[225px] flex-1 text-[12px] leading-4 text-soft">
-        {destination ? "Use this prompt with an agent on the selected machine." : said ?? (scan.agents.some((a) => a.binary) ? "One prompt for every open problem. Review the plan in Terminal before edits." : "One prompt for every open problem.")}
+        {destination ? t("Use this prompt with an agent on the selected machine.") : said ?? (scan.agents.some((a) => a.binary) ? t("One prompt for every open problem. Review the plan in Terminal before edits.") : t("One prompt for every open problem."))}
       </p>
     </div>
   );
@@ -283,11 +286,11 @@ function PluginAction({ scan, changes, fixes, home }: Data) {
         <Icon name="warning" className="size-4" />
       </span>
       <div className="min-w-[200px] flex-1">
-        <h2 className="text-[15px] leading-5 font-semibold">Flagged plugins</h2>
+        <h2 className="text-[15px] leading-5 font-semibold">{t("Flagged plugins")}</h2>
         <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-          Some flagged skills or older copies come from plugins. Turning one off also turns off its healthy skills and servers.
+          {t("Some flagged skills or older copies come from plugins. Turning one off also turns off its healthy skills and servers.")}
         </p>
-        {error && <p role="alert" className="mt-1 text-[12px] leading-4 text-blocked">{error}</p>}
+        {error && <p role="alert" className="mt-1 text-[12px] leading-4 text-blocked">{backendText(error)}</p>}
       </div>
       <Button
         disabled={changes.busy}
@@ -296,21 +299,21 @@ function PluginAction({ scan, changes, fixes, home }: Data) {
           api.previewPlugins().then(setPlan, (e) => setError(String(e)));
         }}
       >
-        Disable flagged plugins{older ? "" : ` (${flagged.size})`}…
+        {older ? t("Disable flagged plugins…") : t("Disable flagged plugins ({count})…", { count: flagged.size })}
       </Button>
       {plan && (
         <Dialog
           frame={frame}
-          title={plan.title}
+          title={backendText(plan.title)}
           onClose={() => setPlan(null)}
-          confirm="Disable plugins"
+          confirm={t("Disable plugins")}
           onConfirm={!plan.edits.length || changes.busy ? null : () => {
             setPlan(null);
             void changes.perform(() => api.disablePlugins(plan.stamp));
           }}
         >
-          <p className="my-3 text-soft">This turns off the whole plugin, including healthy skills and servers. You can undo it afterwards.</p>
-          {plan.notes.map((note) => <p key={note}>{note}</p>)}
+          <p className="my-3 text-soft">{t("This turns off the whole plugin, including healthy skills and servers. You can undo it afterwards.")}</p>
+          {plan.notes.map((note) => <p key={note}>{backendText(note)}</p>)}
           {plan.edits.map((edit) => <p className="mt-2 text-soft" key={edit.path}><Path>{short(edit.path, home)}</Path></p>)}
         </Dialog>
       )}
@@ -327,8 +330,8 @@ function ProblemRow({ issue }: { issue: Issue }) {
     >
       <span className={`grid size-9 place-items-center rounded-[10px] ${issue.effect === "blocks" ? "bg-blocked/12" : "bg-limited/12"}`}><IssueMark issue={issue} className="size-3.5" /></span>
       <span className="min-w-0">
-        <span className="block text-[14px] leading-5 font-semibold">{issue.title}</span>
-        {issue.why && <span className="mt-0.5 line-clamp-1 text-[13px] leading-[18px] text-soft"><Message>{issue.why}</Message></span>}
+        <span className="block text-[14px] leading-5 font-semibold">{backendText(issue.title)}</span>
+        {issue.why && <span className="mt-0.5 line-clamp-1 text-[13px] leading-[18px] text-soft"><Message>{backendText(issue.why)}</Message></span>}
       </span>
       <span className="col-start-2 flex items-center gap-2.5 @min-[620px]:col-start-3 @min-[620px]:justify-end">
         <Badge tone={chip.tone}>{chip.text}</Badge>
@@ -342,7 +345,7 @@ function ProblemRow({ issue }: { issue: Issue }) {
 function Ways() {
   return (
     <section aria-labelledby="ways" className="mt-4 panel px-4 py-3.5">
-      <h2 id="ways" className="text-[15px] leading-5 font-semibold">What the labels mean</h2>
+      <h2 id="ways" className="text-[15px] leading-5 font-semibold">{t("What the labels mean")}</h2>
       <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 text-[12px] leading-[18px] @min-[560px]:grid-cols-[auto_minmax(0,1fr)]">
         {WAYS.map(([label, meaning]) => (
           <Fragment key={label}>
@@ -379,7 +382,7 @@ export function RepairPanes(data: Data & { route: Route }) {
   const view = panes(issue, places);
   if (!view.places && !view.tokens) return null;
   return (
-    <aside aria-label="Evidence" className="hidden w-[248px] shrink-0 flex-col gap-2 min-[1100px]:flex xl:w-[300px]">
+    <aside aria-label={t("Evidence")} className="hidden w-[248px] shrink-0 flex-col gap-2 min-[1100px]:flex xl:w-[300px]">
       <EvidencePanes data={data} issue={issue} places={places} />
     </aside>
   );
@@ -407,10 +410,10 @@ function EvidencePanes({
               flat={flat}
               title={plural(view.skills.length, "skill")}
               to={link(["skills"], { problem: issue.key, view: "map" })}
-              action="Show on map"
+              action={t("Show on map")}
             />
           ) : (
-            <PaneHead flat={flat} title={plural(view.files.length, "place")} to={link(["instructions"])} action="All files" />
+            <PaneHead flat={flat} title={plural(view.files.length, "place")} to={link(["instructions"])} action={t("All files")} />
           )}
           <PlaceList
             issue={issue}
@@ -427,7 +430,7 @@ function EvidencePanes({
       )}
       {view.tokens && (
         <section className={flat ? "" : `sheet pb-3.5 ${some ? "" : "flex-1"}`}>
-          <PaneHead flat={flat} title="Read before you type" to={link(["instructions"])} action="Files" />
+          <PaneHead flat={flat} title={t("Read before you type")} to={link(["instructions"])} action={t("Files")} />
           <div className={flat ? "card px-3.5 py-3" : "px-3.5"}>
             <Tokens {...data} only={issue.agents} />
           </div>
@@ -498,15 +501,15 @@ function PlaceLines({ place, home }: { place: Place; home: string }) {
   return (
     <div className="mt-1.5 text-[13px] leading-[19px] text-soft">
       <p>
-        <Message>{place.message}</Message>
+        <Message>{backendText(place.message)}</Message>
       </p>
       {place.owner && place.owner.kind !== "unknown" && (
-        <p className="mt-1 text-[12px] leading-4">Managed by {ownerName(place.owner)}</p>
+        <p className="mt-1 text-[12px] leading-4">{t("Managed by {owner}", { owner: ownerName(place.owner) })}</p>
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <Logos agents={place.agents} />
         {place.line !== null && (
-          <span className="text-[12px] leading-4 whitespace-nowrap tabular-nums">line {number(place.line)}</span>
+          <span className="text-[12px] leading-4 whitespace-nowrap tabular-nums">{t("line {line}", { line: number(place.line) })}</span>
         )}
         <button
           type="button"
@@ -515,13 +518,13 @@ function PlaceLines({ place, home }: { place: Place; home: string }) {
           className="-mr-1.5 ml-auto inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[12px] leading-4 whitespace-nowrap text-soft transition-colors duration-100 hover:bg-hover hover:text-ink"
         >
           <Icon name={remote ? (copied ? "check" : "copy") : "folder"} className="size-3.5" />
-          {remote ? (copied ? "Path copied" : "Copy remote path") : "Show in Finder"}
+          {remote ? (copied ? t("Path copied") : t("Copy remote path")) : t("Show in Finder")}
           <span className="sr-only">: {short(place.path, home)}</span>
         </button>
       </div>
       {error && (
         <p role="alert" className="mt-1 text-[12px] leading-4 text-blocked [overflow-wrap:anywhere]">
-          {stop(error)}
+          {stop(backendText(error))}
         </p>
       )}
     </div>
@@ -572,9 +575,9 @@ function EvidenceDialog({
           <h2 id={label} className="text-[17px] leading-6 font-semibold">
             {title}
           </h2>
-          <p className="mt-0.5 text-[13px] leading-[18px] text-soft [overflow-wrap:anywhere]">{issue.title}</p>
+          <p className="mt-0.5 text-[13px] leading-[18px] text-soft [overflow-wrap:anywhere]">{backendText(issue.title)}</p>
         </div>
-        <Tool icon="close" label="Close" onClick={() => frame.current?.close()} className="-mt-1 -mr-2" />
+        <Tool icon="close" label={t("Close")} onClick={() => frame.current?.close()} className="-mt-1 -mr-2" />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-5">
         <EvidencePanes data={data} issue={issue} places={places} flat />
@@ -620,7 +623,7 @@ function Next({ to }: { to: Issue | undefined }) {
   return (
     to && (
       <Button onClick={() => (location.hash = link(["repair", to.key]))}>
-        Next
+        {t("Next")}
         <Icon name="next" className="size-3.5" />
       </Button>
     )
@@ -631,16 +634,16 @@ function Next({ to }: { to: Issue | undefined }) {
 function Steps({ at, count, previous, next }: { at: number; count: number; previous: Issue | undefined; next: Issue | undefined }) {
   const go = (to: Issue | undefined) => { if (to) location.hash = link(["repair", to.key]); };
   return (
-    <nav aria-label="Problem navigation" className="flex min-h-8 items-center gap-1 text-[13px] leading-[18px] text-soft">
+    <nav aria-label={t("Problem navigation")} className="flex min-h-8 items-center gap-1 text-[13px] leading-[18px] text-soft">
       <a href={link(["repair"])} className="-ml-2 mr-auto inline-flex h-7 items-center gap-1 rounded-control px-2 font-medium transition-colors hover:bg-hover hover:text-ink">
         <Icon name="back" className="size-3.5" />
-        All problems
+        {t("All problems")}
       </a>
-      {at >= 0 && next && <span className="mr-1 tabular-nums">{number(at + 1)} of {number(count)}</span>}
-      {previous && <Button size="sm" variant="ghost" icon="back" title={previous.title} onClick={() => go(previous)}>Previous</Button>}
+      {at >= 0 && next && <span className="mr-1 tabular-nums">{t("{current} of {total}", { current: number(at + 1), total: number(count) })}</span>}
+      {previous && <Button size="sm" variant="ghost" icon="back" title={backendText(previous.title)} onClick={() => go(previous)}>{t("Previous")}</Button>}
       {next && (
-        <Button size="sm" variant="ghost" title={next.title} onClick={() => go(next)}>
-          Next
+        <Button size="sm" variant="ghost" title={backendText(next.title)} onClick={() => go(next)}>
+          {t("Next")}
           <Icon name="next" className="size-3.5" />
         </Button>
       )}
@@ -650,10 +653,10 @@ function Steps({ at, count, previous, next }: { at: number; count: number; previ
 
 /** What the top row says can be done about a problem, and how it reads. */
 function outlook(issue: Issue): { text: string; tone: "neutral" | "loaded" | "limited" } {
-  if (issue.sourceOnly) return { text: "Managed copy", tone: "neutral" };
+  if (issue.sourceOnly) return { text: t("Managed copy"), tone: "neutral" };
   const said = wayOut(issue);
-  if (said === "Safe to apply") return { text: said, tone: "loaded" };
-  if (said === "Look first" || said === "Review copies") return { text: said, tone: "limited" };
+  if (said === t("Safe to apply")) return { text: said, tone: "loaded" };
+  if (said === t("Look first") || said === t("Review copies")) return { text: said, tone: "limited" };
   return { text: said, tone: "neutral" };
 }
 
@@ -681,27 +684,27 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
   const openable = !destination && scan.agents.some((a) => a.binary);
   const chip = outlook(issue);
   const note = changes.error
-    ? stop(changes.error)
+    ? stop(backendText(changes.error))
     : settled
-      ? "Nothing changes. In Sync you can review it again."
+      ? t("Nothing changes. In Sync you can review it again.")
       : ignored
-      ? "You ignored this. It comes back when it touches another skill or agent."
+      ? t("You ignored this. It comes back when it touches another skill or agent.")
       : gated
-      ? "Preview changes before syncing. One Undo restores the original copies."
+      ? t("Preview changes before syncing. One Undo restores the original copies.")
       : issue.sourceOnly
-        ? "Read again after the source update reaches this machine."
+        ? t("Read again after the source update reaches this machine.")
         : canApply(issue)
-          ? "The original is kept, so you can undo this."
+          ? t("The original is kept, so you can undo this.")
           : fix?.command
             ? destination
-              ? "Run the command on the selected machine, then read again."
-              : "It runs in a terminal window that you can see. Read again when it is done."
+              ? t("Run the command on the selected machine, then read again.")
+              : t("It runs in a terminal window that you can see. Read again when it is done.")
             : (ask?.note ??
               (said
                 ? stop(said)
                 : destination
-                  ? "Use the prompt on the selected machine."
-                  : "An agent can fix this with you. It opens in a terminal, told to ask before it edits."));
+                  ? t("Use the prompt on the selected machine.")
+                  : t("An agent can fix this with you. It opens in a terminal, told to ask before it edits.")));
   return (
     <Frame
       steps={<Steps at={at} count={count} previous={previous} next={next} />}
@@ -709,7 +712,7 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
       extra={
         hasPane && (
           <Button size="sm" icon="inspector" className="min-[1100px]:hidden" onClick={() => setSheet(true)}>
-            {view.places ? "Evidence" : "Tokens"}
+            {view.places ? t("Evidence") : t("Tokens")}
           </Button>
         )
       }
@@ -718,28 +721,28 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
           {safe.length > 0 && (safe.length > 1 || !isSafe(issue)) && (
             <Button
               disabled={changes.busy}
-              title={isSafe(issue) ? "Also applies the other safe repairs" : "Applies every safe repair in this scan"}
+              title={isSafe(issue) ? t("Also applies the other safe repairs") : t("Applies every safe repair in this scan")}
               onClick={() => changes.apply(safe)}
             >
-              {safe.length === 1 ? "Apply 1 safe repair" : `Apply all ${plural(safe.length, "safe repair")}`}
+              {safe.length === 1 ? t("Apply 1 safe repair") : t("Apply all {repairs}", { repairs: plural(safe.length, "safe repair") })}
             </Button>
           )}
           {(gated || settled) && (
-            <Button main icon="sync" onClick={() => (location.hash = link(["sync"], { view: "skills" }))}>Review in Sync</Button>
+            <Button main icon="sync" onClick={() => (location.hash = link(["sync"], { view: "skills" }))}>{t("Review in Sync")}</Button>
           )}
           {canApply(issue) && (
             <Button main disabled={changes.busy} onClick={() => changes.apply([issue])}>
               <Icon name="check" className="size-3.5" />
-              {changes.busy ? "Applying…" : "Apply repair"}
+              {changes.busy ? t("Applying…") : t("Apply repair")}
             </Button>
           )}
-          {fix?.command && !destination && <Copy main text={fix.command}>Copy command</Copy>}
+          {fix?.command && !destination && <Copy main text={fix.command}>{t("Copy command")}</Copy>}
           {askable && !ask && (
             <>
               <Copy main={!canAsk && (!!destination || !openable)} text={text}>
-                Copy prompt
+                {t("Copy prompt")}
               </Copy>
-              <OpenAgent main={!canAsk && !destination} verb="Fix with" scan={scan} text={text} say={say} />
+              <OpenAgent main={!canAsk && !destination} label={fixWith} scan={scan} text={text} say={say} />
             </>
           )}
           {ask?.buttons}
@@ -757,7 +760,7 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
           <span title={wayOutWhy(issue) || undefined}><Badge tone={chip.tone}>{chip.text}</Badge></span>
           {!settled && <button
             type="button"
-            title={ignored ? "Count it again and show it on Home" : "Hide it until it touches another skill or agent. You find it again under Ignored."}
+            title={ignored ? t("Count it again and show it on Home") : t("Hide it until it touches another skill or agent. You find it again under Ignored.")}
             onClick={() => {
               if (ignored) return data.heed(issue);
               data.ignore(issue);
@@ -765,20 +768,20 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
             }}
             className="-mr-2 ml-auto inline-flex h-7 items-center rounded-control px-2 text-[12px] leading-4 font-medium text-soft transition-colors duration-100 hover:bg-hover hover:text-ink"
           >
-            {ignored ? "Stop ignoring" : "Ignore"}
+            {ignored ? t("Stop ignoring") : t("Ignore")}
           </button>}
         </div>
-        <h1 className="mt-2 text-[28px] leading-[34px] font-bold tracking-[-0.022em] text-balance">{issue.title}</h1>
+        <h1 className="mt-2 text-[28px] leading-[34px] font-bold tracking-[-0.022em] text-balance">{backendText(issue.title)}</h1>
         {issue.why && (
           <p className="mt-2 max-w-[62ch] text-[14px] leading-[22px] text-soft">
-            <Message>{issue.why}</Message>
+            <Message>{backendText(issue.why)}</Message>
           </p>
         )}
         {ignored && (
           <div className="mt-4 flex max-w-[68ch] flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-field px-3.5 py-2.5 text-[13px] leading-5">
             <Icon name="eye" className="size-4 shrink-0 text-soft" />
-            <span className="min-w-0 flex-1">You ignored this problem. It is not counted until you stop ignoring it.</span>
-            <Button size="sm" onClick={() => data.heed(issue)}>Stop ignoring</Button>
+            <span className="min-w-0 flex-1">{t("You ignored this problem. It is not counted until you stop ignoring it.")}</span>
+            <Button size="sm" onClick={() => data.heed(issue)}>{t("Stop ignoring")}</Button>
           </div>
         )}
       </header>
@@ -786,9 +789,9 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
       {held && <OnPurpose data={data} held={held} left={settled ? [] : issue.skills} />}
       {fix && !gated && !settled && (
         <section>
-          <Part>What the repair does</Part>
+          <Part>{t("What the repair does")}</Part>
           <p className="mb-2 max-w-[62ch] text-[14px] leading-[22px] font-medium">
-            <Message>{stop(fix.action)}</Message>
+            <Message>{stop(backendText(fix.action))}</Message>
           </p>
           {wayOutWhy(issue) && (
             <p className="mb-3 flex max-w-[62ch] items-start gap-2 text-[13px] leading-5 text-soft">
@@ -800,19 +803,19 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
             <p className="mb-3 flex max-w-[62ch] items-start gap-2 text-[13px] leading-5">
               <Icon name="info" className="mt-0.5 size-3.5 shrink-0 text-soft" />
               <span>
-                <b className="font-semibold">Check first:</b> <Message>{fix.note}</Message>
-                {end(fix.note)}
+                <b className="font-semibold">{t("Check first:")}</b> <Message>{backendText(fix.note)}</Message>
+                {end(backendText(fix.note))}
               </span>
             </p>
           )}
           {fix.tokens !== null && (
             <div className="mb-3 flex items-center justify-between gap-4 panel px-4 py-3">
-              <span className="min-w-0 text-[13px] leading-5 text-soft">What you save in every session</span>
+              <span className="min-w-0 text-[13px] leading-5 text-soft">{t("What you save in every session")}</span>
               <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
                 <b className="text-[20px] leading-6 font-semibold tracking-[-0.02em] text-ink tabular-nums">
                   {number(fix.tokens)}
                 </b>
-                <span className="text-[12px] leading-4 text-soft">tokens</span>
+                <span className="text-[12px] leading-4 text-soft">{t("tokens")}</span>
               </span>
             </div>
           )}
@@ -827,8 +830,8 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
             >
               <Icon name="warning" className="mt-0.5 size-3.5 shrink-0" />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                nikothine cannot make this change: {fix.error}
-                {end(fix.error)}
+                {t("nikothine cannot make this change: {error}", { error: backendText(fix.error) })}
+                {end(backendText(fix.error))}
               </span>
             </p>
           )}
@@ -837,12 +840,11 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
 
       {canApply(issue) && (
         <section>
-          <Part>How to undo it</Part>
+          <Part>{t("How to undo it")}</Part>
           <p className="flex max-w-[62ch] items-start gap-2 text-[13px] leading-5 text-soft">
             <Icon name="info" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              nikothine keeps a private copy of every file it changes. After you apply, Undo stands where Apply was. Later you
-              find the repair in History, with its own Undo.
+              {t("nikothine keeps a private copy of every file it changes. After you apply, Undo stands where Apply was. Later you find the repair in History, with its own Undo.")}
             </span>
           </p>
         </section>
@@ -850,15 +852,14 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
 
       {issue.sourceOnly && (
         <section>
-          <Part>Change the source</Part>
+          <Part>{t("Change the source")}</Part>
           <div className="panel p-4">
             <div className="flex items-start gap-3">
               <Icon name="info" className="mt-0.5 size-4 shrink-0 text-soft" />
               <div className="min-w-0 max-w-[62ch] space-y-2 text-[13px] leading-5 text-soft">
-                <p>Every affected copy is managed. A local edit can disappear at the next update.</p>
+                <p>{t("Every affected copy is managed. A local edit can disappear at the next update.")}</p>
                 <p>
-                  Open a skill to check its source and which agents use it. Update the source and reinstall, or choose
-                  Ignore if this limitation is acceptable. Ignoring leaves the skill unchanged.
+                  {t("Open a skill to check its source and which agents use it. Update the source and reinstall, or choose Ignore if this limitation is acceptable. Ignoring leaves the skill unchanged.")}
                 </p>
               </div>
             </div>
@@ -872,7 +873,7 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
                     className="group flex min-h-10 items-center gap-2 px-3.5 text-[13px] leading-5 hover:bg-hover"
                   >
                     <span className="min-w-0 flex-1 font-medium text-accent group-hover:underline">
-                      Open shared rules and skills
+                      {t("Open shared rules and skills")}
                     </span>
                     <Icon name="next" className="size-3.5 shrink-0 text-soft" />
                   </a>
@@ -899,10 +900,10 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
       {issue.key.endsWith("missing-server") && (
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] leading-5">
           <a className="font-medium text-accent hover:underline" href={link(["mcp"])}>
-            Check MCP registrations and switches
+            {t("Check MCP registrations and switches")}
           </a>
           <a className="font-medium text-accent hover:underline" href={link(["compare"])}>
-            Compare machines
+            {t("Compare machines")}
           </a>
         </div>
       )}
@@ -911,7 +912,7 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
 
       {issue.agents.length > 0 && (
         <section>
-          <Part>Seen in</Part>
+          <Part>{t("Seen in")}</Part>
           <ul className="card">
             {issue.agents.map((agent) => (
               <li key={agent}>
@@ -940,7 +941,7 @@ function Open({ issue, next, previous, at, count, ...data }: Data & { issue: Iss
           data={data}
           issue={issue}
           places={places}
-          title={view.places ? "Evidence" : "Tokens"}
+          title={view.places ? t("Evidence") : t("Tokens")}
           onClose={() => setSheet(false)}
         />
       )}
@@ -958,15 +959,14 @@ function ReviewCopies({ data, names, close }: { data: Data; names: string[]; clo
   const look = useLook(chosen.length && !stale ? JSON.stringify(chosen) : null, () => api.previewCopies(chosen));
   const plan = look && "preview" in look ? look.preview : null;
   return (
-    <Dialog wide frame={frame} title="Review skill copies" onClose={close}
-      note="One undo restores the original folders." confirm={`Sync ${plural(chosen.length, "skill")}`}
+    <Dialog wide frame={frame} title={t("Review skill copies")} onClose={close}
+      note={t("One undo restores the original folders.")} confirm={t("Sync {skills}", { skills: plural(chosen.length, "skill") })}
       onConfirm={!stale && plan && !data.changes.busy ? () => {
         close();
         void data.changes.repair(() => api.syncCopies(chosen, plan.stamp));
       } : null}>
       <p className="mb-3 text-[13px] text-soft">
-        Use the newest copy of each checked skill. An installer’s copy takes priority.
-        Skills with a kept or excluded copy stay separate.
+        {t("Use the newest copy of each checked skill. An installer’s copy takes priority. Skills with a kept or excluded copy stay separate.")}
       </p>
       <ul className="card mb-3">
         {names.map(name => (
@@ -979,8 +979,8 @@ function ReviewCopies({ data, names, close }: { data: Data; names: string[]; clo
           </li>
         ))}
       </ul>
-      {stale ? <p role="alert">The scan changed. Close this preview and review again.</p>
-        : !chosen.length ? <p role="status">Select a skill to see what will change.</p>
+      {stale ? <p role="alert">{t("The scan changed. Close this preview and review again.")}</p>
+        : !chosen.length ? <p role="status">{t("Select a skill to see what will change.")}</p>
         : <PreviewBox home={data.home} look={look} />}
     </Dialog>
   );
@@ -999,16 +999,16 @@ function OnPurpose({ data, held, left }: { data: Data; held: Held[]; left: strin
     <>
       {left.length > 0 && (
         <section>
-          <Part>Skills to review</Part>
+          <Part>{t("Skills to review")}</Part>
           <p className="mb-3 max-w-[62ch] text-[13px] leading-5 text-soft">
             {available.length > 0
-              ? "Preview the suggested copies together, or open a skill to choose a specific copy. Group changes skip skills with kept or excluded copies."
-              : "Open a skill to choose which copy to use. Check any kept or excluded copies before using it everywhere."}
+              ? t("Preview the suggested copies together, or open a skill to choose a specific copy. Group changes skip skills with kept or excluded copies.")
+              : t("Open a skill to choose which copy to use. Check any kept or excluded copies before using it everywhere.")}
           </p>
           {available.length > 0 && (
             <div className="mb-3">
               <Button icon="sync" disabled={data.changes.busy} onClick={() => setReview(true)}>
-                Review {plural(available.length, "skill")}…
+                {t("Review {skills}…", { skills: plural(available.length, "skill") })}
               </Button>
               {review && <ReviewCopies key={JSON.stringify(available)} data={data} names={available} close={() => setReview(false)} />}
             </div>
@@ -1024,7 +1024,7 @@ function OnPurpose({ data, held, left }: { data: Data; held: Held[]; left: strin
                       <span className="block font-medium">{skill}</span>
                       {part && (
                         <span className="block text-[12px] leading-4 text-limited">
-                          {part.by === "kept" ? "You kept this, and the scan is partial. Read again before you change it." : `Use everywhere also replaces the copy in ${names(part)}, which the Library leaves out.`}
+                          {part.by === "kept" ? t("You kept this, and the scan is partial. Read again before you change it.") : t("Use everywhere also replaces the copy in {agents}, which the Library leaves out.", { agents: names(part) })}
                         </span>
                       )}
                     </span>
@@ -1038,7 +1038,7 @@ function OnPurpose({ data, held, left }: { data: Data; held: Held[]; left: strin
       )}
       {whole.length > 0 && (
         <section>
-          <Part>Different on purpose</Part>
+          <Part>{t("Different on purpose")}</Part>
           <ul className="card">
             {whole.map((h) => (
               <li key={h.skill}>
@@ -1046,9 +1046,9 @@ function OnPurpose({ data, held, left }: { data: Data; held: Held[]; left: strin
                   <SkillTile name={h.skill} />
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <span className="block font-medium">{h.skill}</span>
-                    <span className="block text-[12px] leading-4 text-soft">{h.by === "kept" ? "Kept as is in Sync" : `The Library leaves out ${names(h)}`}</span>
+                    <span className="block text-[12px] leading-4 text-soft">{h.by === "kept" ? t("Kept as is in Sync") : t("The Library leaves out {agents}", { agents: names(h) })}</span>
                   </span>
-                  <span className="shrink-0 font-medium text-accent group-hover:underline">{h.by === "kept" ? "Open Sync" : "Open Library"}</span>
+                  <span className="shrink-0 font-medium text-accent group-hover:underline">{h.by === "kept" ? t("Open Sync") : t("Open Library")}</span>
                 </a>
               </li>
             ))}
@@ -1073,12 +1073,12 @@ function Done({ receipt, next, home, changes, issues: all }: Data & { receipt: R
   const fresh = changes.fresh === receipt.id;
   return (
     <Frame
-      note={changes.error ? stop(changes.error) : "Undo puts the original files back."}
+      note={changes.error ? stop(backendText(changes.error)) : t("Undo puts the original files back.")}
       buttons={
         <>
           <Next to={next} />
           <Button disabled={changes.busy} onClick={() => changes.undo(receipt)}>
-            {changes.busy ? "Undoing…" : "Undo"}
+            {changes.busy ? t("Undoing…") : t("Undo")}
           </Button>
         </>
       }
@@ -1092,24 +1092,27 @@ function Done({ receipt, next, home, changes, issues: all }: Data & { receipt: R
         </span>
         <div className="min-w-0">
           <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[13px] leading-5 font-semibold text-loaded">
-            {personal(receipt) || left ? "Done" : "Fixed"}
+            {personal(receipt) || left ? t("Done") : t("Fixed")}
             <span className="text-[12px] leading-4 font-normal text-soft tabular-nums">{day(receipt.at)}</span>
           </p>
-          <h1 className="mt-1 text-[28px] leading-[34px] font-bold tracking-[-0.022em] text-balance">{receipt.title}</h1>
+          <h1 className="mt-1 text-[28px] leading-[34px] font-bold tracking-[-0.022em] text-balance">{backendText(receipt.title)}</h1>
         </div>
       </header>
       {left && (
         <div className="mt-4 flex max-w-[68ch] items-start gap-2.5 rounded-[10px] border border-limited/25 bg-limited/5 px-3.5 py-2.5 text-[13px] leading-5 text-limited">
           <Icon name="warning" className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            This change is made, and nikothine still finds this problem:{" "}
-            <a href={link(["repair", left.key])} className="font-medium text-accent underline-offset-2 hover:underline">
-              {left.title}
-            </a>
+            {rich("This change is made, and nikothine still finds this problem: {problem}", {
+              problem: (
+                <a href={link(["repair", left.key])} className="font-medium text-accent underline-offset-2 hover:underline">
+                  {backendText(left.title)}
+                </a>
+              ),
+            })}
           </span>
         </div>
       )}
-      <Part>{plural(receipt.files.length, receipt.skill ? "place" : "file")} changed</Part>
+      <Part>{t("{items} changed", { items: plural(receipt.files.length, receipt.skill ? "place" : "file") })}</Part>
       <ul className="card">
         {receipt.files.map((file) => (
           <li key={file.path} className="flex items-start justify-between gap-4 px-3.5 py-2.5">
@@ -1117,24 +1120,24 @@ function Done({ receipt, next, home, changes, issues: all }: Data & { receipt: R
               <Path>{short(file.path, home)}</Path>
             </span>
             <span className="shrink-0 pt-px text-[12px] leading-5 whitespace-nowrap text-soft">
-              {file.before.kind === "absent" ? "Undo removes it" : "Undo restores it"}
+              {file.before.kind === "absent" ? t("Undo removes it") : t("Undo restores it")}
             </span>
           </li>
         ))}
       </ul>
       <p className="mt-4 flex max-w-[62ch] items-start gap-2 text-[13px] leading-[18px] text-soft">
         <Icon name="info" className="mt-0.5 size-3.5 shrink-0" />
-        Agents that are open now use the change from their next session.
+        {t("Agents that are open now use the change from their next session.")}
       </p>
-      <Part>What next</Part>
+      <Part>{t("What next")}</Part>
       <ul className="card">
         {next ? (
           <li>
             <a href={link(["repair", next.key])} className="group flex min-h-11 items-center gap-3 px-3.5 py-2 hover:bg-hover">
               <IssueMark issue={next} />
               <span className="min-w-0 flex-1 text-[13px] leading-5">
-                <span className="block text-[12px] leading-4 text-soft">Next problem</span>
-                {next.title}
+                <span className="block text-[12px] leading-4 text-soft">{t("Next problem")}</span>
+                {backendText(next.title)}
               </span>
               <Icon name="next" className="size-3.5 shrink-0 text-soft" />
             </a>
@@ -1142,7 +1145,7 @@ function Done({ receipt, next, home, changes, issues: all }: Data & { receipt: R
         ) : (
           <li className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] leading-5">
             <Icon name="checkCircle" className="size-4 shrink-0 text-loaded" />
-            <span className="min-w-0 flex-1">{issues.length === 0 ? "No open problem is left." : "This was the last problem in the list."}</span>
+            <span className="min-w-0 flex-1">{issues.length === 0 ? t("No open problem is left.") : t("This was the last problem in the list.")}</span>
           </li>
         )}
         <li>
@@ -1153,13 +1156,13 @@ function Done({ receipt, next, home, changes, issues: all }: Data & { receipt: R
             className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] leading-5 hover:bg-hover disabled:opacity-50"
           >
             <Icon name="reload" className="size-4 shrink-0 text-soft" />
-            <span className="min-w-0 flex-1">Read the folders again, to check that the problem is gone</span>
+            <span className="min-w-0 flex-1">{t("Read the folders again, to check that the problem is gone")}</span>
           </button>
         </li>
         <li>
           <a href={link(issues.length ? ["repair"] : [])} className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] leading-5 hover:bg-hover">
             <Icon name={issues.length ? "repair" : "home"} className="size-4 shrink-0 text-soft" />
-            <span className="min-w-0 flex-1">{issues.length ? `All problems (${number(issues.length)} open)` : "Back to Home"}</span>
+            <span className="min-w-0 flex-1">{issues.length ? t("All problems ({count} open)", { count: number(issues.length) }) : t("Back to Home")}</span>
             <Icon name="next" className="size-3.5 shrink-0 text-soft" />
           </a>
         </li>

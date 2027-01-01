@@ -7,11 +7,12 @@ import { address } from "../machines";
 import { link } from "../route";
 import { ServerReview, type SwitchReview } from "../server-review";
 import { matchingSwitches, serverSlots } from "../server-sets";
-import { type ServerComparison, grouped, keepWords, partWords, readMoved, saveMoved, serversOf, stepWords, syncWords } from "../sync";
+import { type ServerComparison, grouped, keepWords, partWords, readMoved, saveMoved, serversOf, stepWords, syncWords, versionTitle } from "../sync";
 import type { Conflict, Place, SyncPlan, SyncStep, Version } from "../types";
 import { BrandTile, IconTile, NameTile, SkillTile } from "../tile";
 import { Badge, Button, Heading, Icon, type IconName, Message, Path, Toggle } from "../ui";
 import { AGENT, day, list, plural, time } from "../words";
+import { backendText, rich, t } from "../i18n";
 
 /** Your settings on GitHub: what goes up, what comes down, and what each side gets. */
 export function GitHubSync(props: Data) {
@@ -23,15 +24,15 @@ export function GitHubSync(props: Data) {
     return (
       <p className="card flex items-start gap-3 px-4 py-3.5 text-soft">
         <Icon name="info" className="mt-0.5 size-4 shrink-0" />
-        Profiles and ignored problems are saved on {address(destination)}. GitHub sync can only run from the app on that machine.
+        {t("Profiles and ignored problems are saved on {machine}. GitHub sync can only run from the app on that machine.", { machine: address(destination) })}
       </p>
     );
   }
   if (connection === null) {
-    return cloud.error ? <Failure>{`The settings could not be read: ${cloud.error}`}</Failure> : (
+    return cloud.error ? <Failure>{t("The settings could not be read: {error}", { error: backendText(cloud.error) })}</Failure> : (
       <p role="status" className="flex items-center gap-2 text-soft">
         <Icon name="reload" className="spin-slow size-3.5" />
-        Looking for the GitHub CLI…
+        {t("Looking for the GitHub CLI…")}
       </p>
     );
   }
@@ -40,7 +41,9 @@ export function GitHubSync(props: Data) {
     <>
       <On {...props} repo={connection.repo} compared={() => compareAgain((n) => n + 1)} />
       <p className="my-4 text-[13px] text-soft">
-        Server sets sync separately. <a className="text-accent hover:underline" href={link(["mcp", "sets"])}>Open Server sets</a> and choose Share sets to review an upload or download.
+        {rich("Server sets sync separately. {link} and choose Share sets to review an upload or download.", {
+          link: <a className="text-accent hover:underline" href={link(["mcp", "sets"])}>{t("Open Server sets")}</a>,
+        })}
       </p>
       <History key={connection.last ?? 0} cloud={cloud} again={again} />
     </>
@@ -52,7 +55,7 @@ function Off({ cloud, gh }: Data & { gh: boolean }) {
   const [options, setOptions] = useState<Options>({ skills: true, instructions: false, mcp: false });
   return (
     <>
-      <section aria-label="This Mac and GitHub" className="panel mb-4 flex items-center gap-3 px-5 pt-6 pb-5 @min-[640px]:gap-5 @min-[640px]:px-8">
+      <section aria-label={t("This Mac and GitHub")} className="panel mb-4 flex items-center gap-3 px-5 pt-6 pb-5 @min-[640px]:gap-5 @min-[640px]:px-8">
         <End name="This Mac" />
         <div className="min-w-0 flex-1 space-y-3">
           <Track to="github" count={null} />
@@ -61,31 +64,32 @@ function Off({ cloud, gh }: Data & { gh: boolean }) {
         <End name="GitHub" />
       </section>
       <p className="max-w-[70ch] leading-5 text-soft">
-        Sync is off, so nothing goes up or comes down. When you turn it on, profiles and ignored problems go to a private repository in your own GitHub account, named{" "}
-        <Message>`nikothine-settings`</Message>. nikothine makes it when you turn sync on, and uses the{" "}
-        GitHub CLI (<Message>`gh`</Message>) that you signed in with, so it never sees or stores a password.
+        {rich("Sync is off, so nothing goes up or comes down. When you turn it on, profiles and ignored problems go to a private repository in your own GitHub account, named {repo}. nikothine makes it when you turn sync on, and uses the GitHub CLI ({gh}) that you signed in with, so it never sees or stores a password.", {
+          repo: <Message>`nikothine-settings`</Message>,
+          gh: <Message>`gh`</Message>,
+        })}
       </p>
       <Includes options={options} change={setOptions} disabled={cloud.busy}
-        note="Choose what else goes along. Nothing leaves this Mac until you turn sync on, and the first transfer asks you first." />
+        note={t("Choose what else goes along. Nothing leaves this Mac until you turn sync on, and the first transfer asks you first.")} />
       {!gh && (
         <div className="mt-3 flex items-start gap-2 text-limited">
           <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 max-w-[70ch]">
-            <p className="font-medium">Sync needs the GitHub CLI, which is not on this Mac.</p>
+            <p className="font-medium">{t("Sync needs the GitHub CLI, which is not on this Mac.")}</p>
             <p className="mt-0.5 text-soft">
               <Message>
-                Download it from `cli.github.com`, or run `brew install gh` if you use Homebrew. Then run `gh auth login` in Terminal and check again.
+                {t("Download it from `cli.github.com`, or run `brew install gh` if you use Homebrew. Then run `gh auth login` in Terminal and check again.")}
               </Message>
             </p>
           </div>
         </div>
       )}
-      <Failure>{cloud.error}</Failure>
+      <Failure>{cloud.error && backendText(cloud.error)}</Failure>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <Button main size="lg" disabled={!gh || cloud.busy} onClick={() => cloud.set(() => api.connect(options))}>
-          {cloud.busy ? "Turning on…" : "Turn on sync"}
+          {cloud.busy ? t("Turning on…") : t("Turn on sync")}
         </Button>
-        {gh ? <SignIn /> : <Button icon="reload" disabled={cloud.busy} onClick={() => void cloud.check()}>Check again</Button>}
+        {gh ? <SignIn /> : <Button icon="reload" disabled={cloud.busy} onClick={() => void cloud.check()}>{t("Check again")}</Button>}
       </div>
     </>
   );
@@ -97,7 +101,7 @@ function Failure({ children }: { children: string | null }) {
   return (
     <p role="alert" className="mt-3 flex items-start gap-2 text-blocked">
       <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0"><Message>{/[.!?]$/.test(text) ? text : `${text}.`}</Message></span>
+      <span className="min-w-0"><Message>{/[.!?。！？]$/.test(text) ? text : t("{text}.", { text })}</Message></span>
     </p>
   );
 }
@@ -108,19 +112,19 @@ function SignIn() {
   return (
     <>
       <Button onClick={() => void api.runInTerminal("gh auth login --hostname github.com --web")
-        .then(() => setMessage("Finish signing in from Terminal, then return here."))
+        .then(() => setMessage(t("Finish signing in from Terminal, then return here.")))
         .catch((e) => setMessage(String(e)))}>
-        Sign in with GitHub
+        {t("Sign in with GitHub")}
       </Button>
-      {message && <p role="status" className="w-full text-soft">{message}</p>}
+      {message && <p role="status" className="w-full text-soft">{backendText(message)}</p>}
     </>
   );
 }
 
 const INCLUDES = [
-  ["skills", "My skills", "Both ways. Skills from agents, plugins, installers and other repositories stay out."],
-  ["instructions", "Personal instructions", "Both ways. You review the text before it leaves this Mac. Project rules, links and installer-managed files stay out."],
-  ["mcp", "A list of this Mac’s MCP servers", "Upload only: names, agents and on or off. It never sets up a server on another Mac, and keys and addresses stay here."],
+  ["skills", t("My skills"), t("Both ways. Skills from agents, plugins, installers and other repositories stay out.")],
+  ["instructions", t("Personal instructions"), t("Both ways. You review the text before it leaves this Mac. Project rules, links and installer-managed files stay out.")],
+  ["mcp", t("A list of this Mac’s MCP servers"), t("Upload only: names, agents and on or off. It never sets up a server on another Mac, and keys and addresses stay here.")],
 ] as const;
 
 function Includes({ options, disabled, change, note }: { options: Options; disabled: boolean; change(next: Options): void; note: string }) {
@@ -176,7 +180,7 @@ function On(data: Data & { repo: string; compared(): void }) {
   };
   return (
     <>
-      <section aria-label="This Mac and GitHub" className="panel overflow-hidden">
+      <section aria-label={t("This Mac and GitHub")} className="panel overflow-hidden">
         <div className="flex items-center gap-3 px-5 pt-6 pb-5 @min-[640px]:gap-5 @min-[640px]:px-8">
           <End name="This Mac" />
           <div className="min-w-0 flex-1 space-y-3">
@@ -189,10 +193,10 @@ function On(data: Data & { repo: string; compared(): void }) {
           <div className="min-w-56 flex-1">
             <p role="status" className="flex items-center gap-2 text-[15px] leading-5 font-semibold">
               {!busy && !error && !waits && last && <Icon name="checkCircle" className="size-[18px] shrink-0 text-loaded" />}
-              {busy ? "Comparing this Mac with GitHub…" : error ? "Could not compare" : waits ? "Nothing moves until you click" : last ? "GitHub sync is up to date" : "Not synced yet"}
+              {busy ? t("Comparing this Mac with GitHub…") : error ? t("Could not compare") : waits ? t("Nothing moves until you click") : last ? t("GitHub sync is up to date") : t("Not synced yet")}
             </p>
             <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-              {waits && hasSteps(plan) ? note(plan) : last ? `Synced on ${when(last)}.` : "The first sync asks you first."}
+              {waits && hasSteps(plan) ? note(plan) : last ? t("Synced on {date}.", { date: when(last) }) : t("The first sync asks you first.")}
             </p>
           </div>
           {waits && hasSteps(plan) && (
@@ -207,15 +211,15 @@ function On(data: Data & { repo: string; compared(): void }) {
           <span className="min-w-0"><Path>{`github.com/${repo}`}</Path></span>
           <Icon name="open" className="size-3.5 shrink-0" />
         </button>
-        <Button variant="ghost" icon="reload" disabled={busy} onClick={() => void cloud.check(keep).then(data.compared)} title="Compare this Mac with GitHub now">
-          Compare again
+        <Button variant="ghost" icon="reload" disabled={busy} onClick={() => void cloud.check(keep).then(data.compared)} title={t("Compare this Mac with GitHub now")}>
+          {t("Compare again")}
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => cloud.set(api.disconnect)} title="Stops syncing this Mac. The repository on GitHub stays as it is.">
-          Turn off sync
+        <Button variant="ghost" disabled={busy} onClick={() => cloud.set(api.disconnect)} title={t("Stops syncing this Mac. The repository on GitHub stays as it is.")}>
+          {t("Turn off sync")}
         </Button>
       </div>
-      <Failure>{error}</Failure>
-      <Failure>{linkError}</Failure>
+      <Failure>{error && backendText(error)}</Failure>
+      <Failure>{linkError && backendText(linkError)}</Failure>
       {error?.includes("gh auth login") && !error.includes("is not installed") && (
         <div className="mt-3.5 flex flex-wrap items-center gap-2"><SignIn /></div>
       )}
@@ -228,19 +232,19 @@ function On(data: Data & { repo: string; compared(): void }) {
               {plan.down.length > 0 && <Lane to="mac" all={plan.down} />}
             </div>
           )}
-          {Object.keys(plan.instructions).length > 0 && <Heading>Instructions that go up</Heading>}
+          {Object.keys(plan.instructions).length > 0 && <Heading>{t("Instructions that go up")}</Heading>}
           {Object.entries(plan.instructions).map(([name, text]) => (
-            <Fold key={name} title={`Read ${name}`}>
+            <Fold key={name} title={t("Read {name}", { name })}>
               <pre className="card mt-2 p-3.5 font-mono text-[12px] leading-5 select-text [overflow-wrap:anywhere] whitespace-pre-wrap">{text}</pre>
             </Fold>
           ))}
-          {plan.edits.length > 0 && <Heading aside="From the download">Files that change on this Mac</Heading>}
+          {plan.edits.length > 0 && <Heading aside={t("From the download")}>{t("Files that change on this Mac")}</Heading>}
           {plan.edits.map((edit) => <Change key={edit.path} edit={edit} home={home} />)}
           {plan.left_out.length > 0 && (
             <div className="mt-3">
-              <Fold title={`${plural(plan.left_out.length, "thing")} left out, in both directions`}>
+              <Fold title={t("{things} left out, in both directions", { things: plural(plan.left_out.length, "thing") })}>
                 <ul className="card mt-2">
-                  {plan.left_out.map((line) => <li key={line} className="px-4 py-2.5 text-soft"><Message>{line}</Message></li>)}
+                  {plan.left_out.map((line) => <li key={line} className="px-4 py-2.5 text-soft"><Message>{backendText(line)}</Message></li>)}
                 </ul>
               </Fold>
             </div>
@@ -251,22 +255,22 @@ function On(data: Data & { repo: string; compared(): void }) {
       {plan && Object.entries(plan.mcp).filter(([id]) => id !== connection?.inventory).map(([id, entries]) => (
         <SavedServers key={id} id={id} rows={serversOf(entries, scan)} data={data} />
       ))}
-      <Heading>What goes along</Heading>
-      <p className="-mt-1.5 mb-2 text-[13px] leading-[18px] text-soft">Profiles and ignored problems always do, both ways.</p>
+      <Heading>{t("What goes along")}</Heading>
+      <p className="-mt-1.5 mb-2 text-[13px] leading-[18px] text-soft">{t("Profiles and ignored problems always do, both ways.")}</p>
       {connection && <Includes
         options={{ skills: connection.skills, instructions: connection.instructions, mcp: !!connection.inventory }}
         disabled={busy || changes.busy}
         change={(next) => cloud.set(() => api.connect(next))}
-        note="A switch takes effect at once. Turning one off leaves what is already on GitHub."
+        note={t("A switch takes effect at once. Turning one off leaves what is already on GitHub.")}
       />}
       <dl className="mt-3 grid gap-x-6 gap-y-2 text-[12px] leading-[18px] text-soft @min-[640px]:grid-cols-2">
         <div>
-          <dt className="font-medium text-ink">Moves by itself</dt>
-          <dd>Changes to profiles and ignored problems, both ways. Edits to a skill that is on GitHub already go up.</dd>
+          <dt className="font-medium text-ink">{t("Moves by itself")}</dt>
+          <dd>{t("Changes to profiles and ignored problems, both ways. Edits to a skill that is on GitHub already go up.")}</dd>
         </div>
         <div>
-          <dt className="font-medium text-ink">Waits for your click</dt>
-          <dd>The first sync, new skills, instructions and MCP lists going up, every file that changes on this Mac, every deletion, and what a download replaced and you brought back with Undo. While one thing waits, the rest waits with it.</dd>
+          <dt className="font-medium text-ink">{t("Waits for your click")}</dt>
+          <dd>{t("The first sync, new skills, instructions and MCP lists going up, every file that changes on this Mac, every deletion, and what a download replaced and you brought back with Undo. While one thing waits, the rest waits with it.")}</dd>
         </div>
       </dl>
     </>
@@ -285,16 +289,16 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const LANES: Record<"github" | "mac", { title: string; about: string; icon: IconName; none: string; some: string }> = {
-  github: { title: "Upload", about: "This Mac → GitHub", icon: "upload", none: "Nothing to upload", some: "to upload" },
-  mac: { title: "Download", about: "GitHub → this Mac", icon: "download", none: "Nothing to download", some: "to download" },
+const LANES: Record<"github" | "mac", { title: string; about: string; icon: IconName; none: string; some(count: number): string }> = {
+  github: { title: t("Upload"), about: t("This Mac → GitHub"), icon: "upload", none: t("Nothing to upload"), some: (count) => t("{count} to upload", { count }) },
+  mac: { title: t("Download"), about: t("GitHub → this Mac"), icon: "download", none: t("Nothing to download"), some: (count) => t("{count} to download", { count }) },
 };
 
 function End({ name }: { name: "This Mac" | "GitHub" }) {
   return (
     <span className="flex w-20 shrink-0 flex-col items-center gap-2 text-center text-[13px] leading-4 font-semibold">
       {name === "GitHub" ? <BrandTile name={name} size="xl" /> : <IconTile icon="laptop" size="xl" tone="solid" />}
-      {name}
+      {name === "This Mac" ? t("This Mac") : name}
     </span>
   );
 }
@@ -315,7 +319,7 @@ function Track({ to, count }: { to: "github" | "mac"; count: number | null }) {
       {line}
       <span className={`mx-2 inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-[13px] leading-4 ${moves ? "bg-added font-semibold text-accent" : "text-soft"}`}>
         <Icon name={icon} className="size-3.5 shrink-0" />
-        {count === null ? LANES[to].title : moves ? `${count} ${some}` : none}
+        {count === null ? LANES[to].title : moves ? some(count) : none}
       </span>
       {line}
       {to === "github" && head}
@@ -327,7 +331,7 @@ function Track({ to, count }: { to: "github" | "mac"; count: number | null }) {
 function Lane({ to, all }: { to: "github" | "mac"; all: SyncStep[] }) {
   const { title, about, icon } = LANES[to];
   return (
-    <section aria-label={`${title}: ${about}`} className="panel self-start overflow-hidden">
+    <section aria-label={t("{title}: {about}", { title, about })} className="panel self-start overflow-hidden">
       <header className="flex items-center gap-3 px-4 pt-3.5 pb-2.5">
         <IconTile icon={icon} size="sm" />
         <h3 className="text-[15px] leading-5 font-semibold">{title}</h3>
@@ -366,11 +370,11 @@ function Step({ step, to }: { step: SyncStep; to: "github" | "mac" }) {
                 <span aria-hidden className={`w-2 shrink-0 font-mono ${part.step === "add" ? "text-loaded" : part.step === "remove" ? "text-blocked" : "text-limited"}`}>
                   {{ add: "+", change: "~", remove: "−" }[part.step]}
                 </span>
-                <span className="sr-only">{{ add: "Added", change: "Changed", remove: "Removed" }[part.step]}</span>
+                <span className="sr-only">{{ add: t("Added"), change: t("Changed"), remove: t("Removed") }[part.step]}</span>
                 {part.name}
               </li>
             ))}
-            {step.parts.length > SHOWN * 5 && <li>and {step.parts.length - SHOWN * 5} more</li>}
+            {step.parts.length > SHOWN * 5 && <li>{t("and {count} more", { count: step.parts.length - SHOWN * 5 })}</li>}
           </ul>
         </details>
       )}
@@ -379,16 +383,22 @@ function Step({ step, to }: { step: SyncStep; to: "github" | "mac" }) {
   );
 }
 
+/** The saved summary names these two in English, so that it reads the same in any language. */
+const movedName = (name: string) => name === "the MCP server list" ? t("the MCP server list") : name === "ignored problems" ? t("ignored problems") : name;
+
 /** Changes that need no click would otherwise go by unseen. */
 function LastMoved() {
   const [moved] = useState(() => readMoved());
   if (!moved) return null;
-  const some = (names: string[]) => list(names.length > SHOWN ? [...names.slice(0, SHOWN), `${names.length - SHOWN} more`] : names);
+  const some = (all: string[]) => {
+    const names = all.map(movedName);
+    return list(names.length > SHOWN ? [...names.slice(0, SHOWN), t("{count} more", { count: names.length - SHOWN })] : names);
+  };
   return (
-    <section aria-label="Last changes" className="mt-3 panel px-4 py-3 text-[12px] leading-[18px]">
-      <p className="font-medium">What the last sync moved <span className="font-normal text-soft">{when(moved.at)}</span></p>
-      {moved.up.length > 0 && <p className="mt-1 flex gap-2 text-soft"><Icon name="upload" className="mt-0.5 size-3.5" /><span className="min-w-0 [overflow-wrap:anywhere]">Uploaded {some(moved.up)}</span></p>}
-      {moved.down.length > 0 && <p className="mt-1 flex gap-2 text-soft"><Icon name="download" className="mt-0.5 size-3.5" /><span className="min-w-0 [overflow-wrap:anywhere]">Downloaded {some(moved.down)}</span></p>}
+    <section aria-label={t("Last changes")} className="mt-3 panel px-4 py-3 text-[12px] leading-[18px]">
+      <p className="font-medium">{t("What the last sync moved")} <span className="font-normal text-soft">{when(moved.at)}</span></p>
+      {moved.up.length > 0 && <p className="mt-1 flex gap-2 text-soft"><Icon name="upload" className="mt-0.5 size-3.5" /><span className="min-w-0 [overflow-wrap:anywhere]">{t("Uploaded {names}", { names: some(moved.up) })}</span></p>}
+      {moved.down.length > 0 && <p className="mt-1 flex gap-2 text-soft"><Icon name="download" className="mt-0.5 size-3.5" /><span className="min-w-0 [overflow-wrap:anywhere]">{t("Downloaded {names}", { names: some(moved.down) })}</span></p>}
     </section>
   );
 }
@@ -423,35 +433,35 @@ function History({ cloud, again }: Pick<Data, "cloud"> & { again: number }) {
   };
   return (
     <>
-      <Heading aside="Each upload makes one">Versions on GitHub</Heading>
-      <Failure>{error}</Failure>
-      {all === null && !error && <p className="text-soft">Looking…</p>}
-      {all?.length === 0 && <p className="text-soft">No version yet. The first sync makes one.</p>}
+      <Heading aside={t("Each upload makes one")}>{t("Versions on GitHub")}</Heading>
+      <Failure>{error && backendText(error)}</Failure>
+      {all === null && !error && <p className="text-soft">{t("Looking…")}</p>}
+      {all?.length === 0 && <p className="text-soft">{t("No version yet. The first sync makes one.")}</p>}
       {all && all.length > 0 && (
         <ul className="card">
           {all.map(({ id, about, at }, i) => (
             <li key={id} className="px-4 py-2.5">
               <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-2">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <span className="block">{about}</span>
+                  <span className="block" title={about}>{versionTitle(about)}</span>
                   <span className="block text-[12px] leading-4 text-soft tabular-nums">{when(Date.parse(at) / 1000)}</span>
                 </span>
                 {i === 0 ? (
-                  <Badge>Now</Badge>
+                  <Badge>{t("Now")}</Badge>
                 ) : asked !== id && (
                   <Button disabled={cloud.busy} onClick={() => setAsked(id)}>
-                    Go back to this
+                    {t("Go back to this")}
                   </Button>
                 )}
               </div>
               {asked === id && i !== 0 && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[10px] bg-field px-3 py-2">
                   <p className="min-w-40 flex-1 text-[12px] leading-4 text-limited">
-                    GitHub goes back to this version now. Profiles and ignored problems on this Mac can change at once. Changed files and deletions wait for your review. Newer versions stay in this list.
+                    {t("GitHub goes back to this version now. Profiles and ignored problems on this Mac can change at once. Changed files and deletions wait for your review. Newer versions stay in this list.")}
                   </p>
-                  <Button onClick={() => setAsked(null)}>Cancel</Button>
+                  <Button onClick={() => setAsked(null)}>{t("Cancel")}</Button>
                   <Button main disabled={cloud.busy} onClick={() => goBack(id)}>
-                    Restore this version
+                    {t("Restore this version")}
                   </Button>
                 </div>
               )}
@@ -464,21 +474,22 @@ function History({ cloud, again }: Pick<Data, "cloud"> & { again: number }) {
 }
 
 function when(seconds: number): string {
-  return `${day(seconds)} at ${time(new Date(seconds * 1000))}`;
+  return t("{date} at {time}", { date: day(seconds), time: time(new Date(seconds * 1000)) });
 }
 
 function note(plan: SyncPlan): string {
   const open = plan.conflicts.filter((c) => !c.keep).length;
   return [
-    plan.up.length > 0 && "Uploading changes only GitHub, which keeps every older version.",
-    plan.down.length > 0 && (plan.edits.length > 0 ? "Downloading changes the files below on this Mac. You can undo that." : "Downloading changes only profiles and ignored problems in nikothine."),
-    open > 0 && `${plural(open, "thing")} without a choice ${open === 1 ? "stays" : "stay"} as ${open === 1 ? "it is" : "they are"}.`,
-  ].filter(Boolean).join(" ");
+    plan.up.length > 0 && t("Uploading changes only GitHub, which keeps every older version."),
+    plan.down.length > 0 && (plan.edits.length > 0 ? t("Downloading changes the files below on this Mac. You can undo that.") : t("Downloading changes only profiles and ignored problems in nikothine.")),
+    open === 1 && t("{things} without a choice stays as it is.", { things: plural(open, "thing") }),
+    open > 1 && t("{things} without a choice stay as they are.", { things: plural(open, "thing") }),
+  ].filter((part): part is string => !!part).reduce((first, next) => first ? t("{first} {next}", { first, next }) : next, "");
 }
 
-const KIND = { skill: "Skill", profile: "Profile", instruction: "Instructions", mcp: "MCP server", ignored: "Ignored problem" };
+const KIND = { skill: t("Skill"), profile: t("Profile"), instruction: t("Instructions"), mcp: t("MCP server"), ignored: t("Ignored problem") };
 
-const switchText = (state: boolean | null) => state === null ? "Unknown" : state ? "On" : "Off";
+const switchText = (state: boolean | null) => state === null ? t("Unknown") : state ? t("On") : t("Off");
 
 function SavedServers({ id, rows, data }: { id: string; rows: ServerComparison[]; data: Data }) {
   const { scan } = data;
@@ -490,41 +501,41 @@ function SavedServers({ id, rows, data }: { id: string; rows: ServerComparison[]
   const matched = rows.length - differences.length;
   const local = (row: ServerComparison) => {
     switch (row.state) {
-      case "absent": return "Agent not found";
-      case "missing": return "Not listed";
-      case "ambiguous": return row.duplicateHere ? "Multiple entries" : switchText(row.here);
+      case "absent": return t("Agent not found");
+      case "missing": return t("Not listed");
+      case "ambiguous": return row.duplicateHere ? t("Multiple entries") : switchText(row.here);
       default: return switchText(row.here);
     }
   };
   return (
-    <section aria-label={`MCP list from Mac ${id}`} className="@container">
-      <Heading aside={differences.length ? `${differences.length} of ${rows.length} to review` : undefined}>
-        MCP servers from Mac <span title={id}>{id.slice(0, 6)}</span>
+    <section aria-label={t("MCP list from Mac {id}", { id })} className="@container">
+      <Heading aside={differences.length ? t("{count} of {total} to review", { count: differences.length, total: rows.length }) : undefined}>
+        {rich("MCP servers from Mac {id}", { id: <span title={id}>{id.slice(0, 6)}</span> })}
       </Heading>
-      {rows.length === 0 ? <p className="text-soft">No servers in the saved list.</p> : (
+      {rows.length === 0 ? <p className="text-soft">{t("No servers in the saved list.")}</p> : (
         <>
           <p className="-mt-1.5 mb-3 max-w-[82ch] text-[13px] leading-[18px] text-soft">
-            Compare the saved names and switches with this Mac. A matching switch can point to a different account or service. GitHub sync never installs a server or changes a switch.
+            {t("Compare the saved names and switches with this Mac. A matching switch can point to a different account or service. GitHub sync never installs a server or changes a switch.")}
           </p>
           {actions.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Button icon="sync" size="sm" disabled={data.changes.busy} onClick={() => setReview({ actions, scan, fromMac: id.slice(0, 6) })}>
-                Review {plural(actions.length, "switch", "switches")}…
+                {t("Review {switches}…", { switches: plural(actions.length, "switch", "switches") })}
               </Button>
-              <span className="text-[12px] text-soft">Choose which local switches to match to this list.</span>
+              <span className="text-[12px] text-soft">{t("Choose which local switches to match to this list.")}</span>
             </div>
           )}
           {review && <ServerReview review={review} data={data} close={() => setReview(null)} />}
-          {!!scan.problems.length && <p className="mb-2 text-limited">The scan was incomplete. Some local settings are unknown.</p>}
+          {!!scan.problems.length && <p className="mb-2 text-limited">{t("The scan was incomplete. Some local settings are unknown.")}</p>}
           <div className="card">
             <div aria-hidden className="hidden grid-cols-[minmax(0,1fr)_80px_120px_108px] gap-3 border-b border-rule px-4 py-2 text-[12px] text-soft @min-[535px]:grid">
-              <span>Server and agent</span><span>Saved list</span><span>This Mac</span>
+              <span>{t("Server and agent")}</span><span>{t("Saved list")}</span><span>{t("This Mac")}</span>
             </div>
             <ul className="divide-y divide-rule">
               {visible.map(row => {
                 const { name, agent, state } = row;
                 const lookup = state === "missing" && !row.listedHere;
-                const action = state === "absent" ? "View agents" : lookup ? "Search registry" : "View settings";
+                const action = state === "absent" ? t("View agents") : lookup ? t("Search registry") : t("View settings");
                 const href = state === "absent" ? link(["agents"]) : lookup
                   ? link(["discover", "servers"], { q: name }) : link(["mcp"], { q: name });
                 return (
@@ -537,12 +548,12 @@ function SavedServers({ id, rows, data }: { id: string; rows: ServerComparison[]
                       </span>
                     </span>
                     <span className="col-span-2 text-[13px] @min-[535px]:col-auto">
-                      <span className="text-soft @min-[535px]:sr-only">Saved list · </span>{row.duplicateThere ? "Multiple entries" : switchText(row.on)}
+                      <span className="text-soft @min-[535px]:sr-only">{t("Saved list · ")}</span>{row.duplicateThere ? t("Multiple entries") : switchText(row.on)}
                     </span>
                     <span className={`col-span-2 text-[13px] @min-[535px]:col-auto ${state === "same" ? "text-soft" : "font-medium text-limited"}`}>
-                      <span className="text-soft @min-[535px]:sr-only">This Mac · </span>{local(row)}
+                      <span className="text-soft @min-[535px]:sr-only">{t("This Mac · ")}</span>{local(row)}
                     </span>
-                    <a href={href} aria-label={`${action} for ${name} in ${AGENT[agent]}`}
+                    <a href={href} aria-label={t("{action} for {name} in {agent}", { action, name, agent: AGENT[agent] })}
                       className="col-start-2 row-start-1 justify-self-end text-right text-[12px] font-medium text-accent hover:underline @min-[535px]:col-auto @min-[535px]:row-auto">
                       {action}
                     </a>
@@ -552,7 +563,7 @@ function SavedServers({ id, rows, data }: { id: string; rows: ServerComparison[]
             </ul>
             {!!matched && !!differences.length && (
               <button type="button" aria-expanded={all} onClick={() => showAll(!all)} className="block w-full border-t border-rule px-4 py-2.5 text-left text-[13px] font-medium text-accent hover:bg-hover">
-                {all ? "Show only differences" : `Show ${plural(matched, "matching switch", "matching switches")}`}
+                {all ? t("Show only differences") : t("Show {switches}", { switches: plural(matched, "matching switch", "matching switches") })}
               </button>
             )}
           </div>
@@ -565,13 +576,13 @@ function SavedServers({ id, rows, data }: { id: string; rows: ServerComparison[]
 function ConflictDetails({ item }: { item: Conflict }) {
   if (!item.parts.length) {
     if (item.deleted) return null;
-    if (item.thing === "profile") return <p className="mt-1 text-[13px] text-soft">The skills match. The name or description changed.</p>;
-    if (item.thing === "instruction") return <p className="mt-1 text-[13px] text-soft">Choose GitHub to preview the incoming text before syncing.</p>;
+    if (item.thing === "profile") return <p className="mt-1 text-[13px] text-soft">{t("The skills match. The name or description changed.")}</p>;
+    if (item.thing === "instruction") return <p className="mt-1 text-[13px] text-soft">{t("Choose GitHub to preview the incoming text before syncing.")}</p>;
     return null;
   }
-  const side = { add: "Only on this Mac", remove: "Only on GitHub", change: "Different on each side" };
+  const side = { add: t("Only on this Mac"), remove: t("Only on GitHub"), change: t("Different on each side") };
   const list = (
-    <ul aria-label={`Differences in ${item.name}`} className="mt-2 space-y-1 text-[13px]">
+    <ul aria-label={t("Differences in {name}", { name: item.name })} className="mt-2 space-y-1 text-[13px]">
       {item.parts.map(part => (
         <li key={part.name} className="flex flex-wrap justify-between gap-x-3 rounded-[6px] bg-field px-2.5 py-1.5">
           <span className="min-w-0 [overflow-wrap:anywhere]">{part.name}</span>
@@ -582,15 +593,15 @@ function ConflictDetails({ item }: { item: Conflict }) {
   );
   if (item.parts.length <= 4) return list;
   const kind = item.thing === "profile" ? "skill" : "file";
-  return <Fold title={`Compare ${plural(item.parts.length, kind)}`}>{list}</Fold>;
+  return <Fold title={t("Compare {items}", { items: plural(item.parts.length, kind) })}>{list}</Fold>;
 }
 
 function Conflicts(props: { all: Conflict[]; choose(key: string, side: Place | null): void; disabled: boolean }) {
-  const sides: [Place | null, string, IconName | null][] = [[null, "Skip", null], ["mac", "Keep this Mac’s", "upload"], ["github", "Keep GitHub’s", "download"]];
+  const sides: [Place | null, string, IconName | null][] = [[null, t("Skip"), null], ["mac", t("Keep this Mac’s"), "upload"], ["github", t("Keep GitHub’s"), "download"]];
   return (
     <>
-      <Heading>Changed on both sides</Heading>
-      <p className="-mt-1.5 mb-2.5 text-[13px] leading-[18px] text-soft">Choose a version to replace the other at the next sync. Skip leaves both copies untouched.</p>
+      <Heading>{t("Changed on both sides")}</Heading>
+      <p className="-mt-1.5 mb-2.5 text-[13px] leading-[18px] text-soft">{t("Choose a version to replace the other at the next sync. Skip leaves both copies untouched.")}</p>
       <ul className="card">
         {props.all.map((c) => (
           <li key={c.key} className="px-4 py-3">
@@ -600,7 +611,7 @@ function Conflicts(props: { all: Conflict[]; choose(key: string, side: Place | n
                 <span className="font-medium">{c.name}</span> <span className="text-soft">{KIND[c.thing]}</span>
                 <span className={`mt-0.5 block text-[12px] leading-4 ${c.keep && c.deleted !== c.keep ? "text-soft" : "text-limited"}`}>{keepWords(c)}</span>
               </span>
-              <span role="radiogroup" aria-label={`Which ${c.name} to keep`} className="inline-flex flex-wrap items-center rounded-control bg-field p-[3px]">
+              <span role="radiogroup" aria-label={t("Which {name} to keep", { name: c.name })} className="inline-flex flex-wrap items-center rounded-control bg-field p-[3px]">
                 {sides.map(([side, title, icon]) => (
                   <label
                     key={side ?? "skip"}
@@ -611,7 +622,7 @@ function Conflicts(props: { all: Conflict[]; choose(key: string, side: Place | n
                     <input type="radio" name={c.key} checked={c.keep === side} disabled={props.disabled} onChange={() => props.choose(c.key, side)} className="sr-only" />
                     {icon && <Icon name={icon} className="size-3" />}
                     {title}
-                    {side && c.deleted === side && <span className="text-limited">(deleted)</span>}
+                    {side && c.deleted === side && <span className="text-limited">{t("(deleted)")}</span>}
                   </label>
                 ))}
               </span>

@@ -8,20 +8,21 @@ import { turnPreview, turnTargets, wouldEmpty } from "./profile-actions";
 import type { Turned, Upstream } from "./types";
 import { Button } from "./ui";
 import { AGENT } from "./words";
+import { backendText, t } from "./i18n";
 
 /** The native dialog has nothing below it, so skipped skills are listed here. */
 export function profileSummary(found: Turned) {
   const preview = turnPreview(found, "only");
   const nothing = !found.plan.edits.length && preview.limited;
-  const rows = [found.title, nothing ? "Nothing can be changed." : preview.summary];
+  const rows = [backendText(found.title), nothing ? t("Nothing can be changed.") : preview.summary];
   for (const [agent, group] of preview.byAgent) {
-    if (group.on.length) rows.push(`${AGENT[agent]} on · ${group.on.join(", ")}`);
-    if (group.off.length) rows.push(`${AGENT[agent]} off · ${group.off.join(", ")}`);
+    if (group.on.length) rows.push(t("{agent} on · {skills}", { agent: AGENT[agent], skills: group.on.join(", ") }));
+    if (group.off.length) rows.push(t("{agent} off · {skills}", { agent: AGENT[agent], skills: group.off.join(", ") }));
   }
   rows.push(...found.plan.edits.map(edit => edit.path));
-  if (preview.limited && !nothing) rows.push("Unavailable skills and refused changes will be skipped.");
-  for (const { why, skills } of found.skipped) rows.push(`Skipped · ${why}: ${skills.join(", ")}`);
-  for (const refused of found.plan.refused) rows.push(`Not possible · ${refused}`);
+  if (preview.limited && !nothing) rows.push(t("Unavailable skills and refused changes will be skipped."));
+  for (const { why, skills } of found.skipped) rows.push(t("Skipped · {why}: {skills}", { why: backendText(why), skills: skills.join(", ") }));
+  for (const refused of found.plan.refused) rows.push(t("Not possible · {why}", { why: backendText(refused) }));
   return rows.join("\n");
 }
 
@@ -87,41 +88,41 @@ function useProfileMenu(data: Data | null) {
         const id = (event as CustomEvent<string>).detail;
         const profile = (await api.profiles()).find(p => p.id === id);
         if (!active) return;
-        if (!profile) return void await dialog("This profile is no longer available. Refresh Profiles.");
+        if (!profile) return void await dialog(t("This profile is no longer available. Refresh Profiles."));
         const { scan } = context;
         const agents = turnTargets(scan, profile.skills, scan.agents.map(a => a.id), "only");
-        if (!agents.length) return void await dialog("No skill switches can change for this profile on this Mac.");
+        if (!agents.length) return void await dialog(t("No skill switches can change for this profile on this Mac."));
         const found = await api.previewTurn(profile, agents, "only");
         if (!active) return;
         const unsafe = wouldEmpty(scan.skills, profile.skills, turnPreview(found, "only"));
-        if (unsafe.length) return void await dialog("This would turn off every skill in an agent. Review it in Profiles.");
+        if (unsafe.length) return void await dialog(t("This would turn off every skill in an agent. Review it in Profiles."));
         const summary = profileSummary(found);
         if (!found.plan.edits.length) {
           const [first, ...rest] = reviewPages(summary);
-          return void await dialog(rest.length ? `${first}\nOpen Profiles to see the rest.` : summary);
+          return void await dialog(rest.length ? t("{page}\nOpen Profiles to see the rest.", { page: first! }) : summary);
         }
         const pages = reviewPages(summary);
         for (const [i, page] of pages.entries()) {
-          const position = pages.length > 1 ? ` · ${i + 1} of ${pages.length}` : "";
-          if (!await dialog(`This Mac${position}\n${page}`, true, i + 1 < pages.length) || !active) return;
+          const heading = pages.length > 1 ? t("This Mac · {current} of {total}", { current: i + 1, total: pages.length }) : t("This Mac");
+          if (!await dialog(`${heading}\n${page}`, true, i + 1 < pages.length) || !active) return;
         }
         // A rescan alone changes nothing. The core refuses the stamp when the files did change.
         const now = current.current;
         const moved = now && now.scan !== scan && (turnTargets(now.scan, profile.skills, agents, "only").join() !== agents.join()
           || wouldEmpty(now.scan.skills, profile.skills, turnPreview(found, "only")).length > 0);
         if (!now || now.changes.busy || moved) {
-          return void await dialog("This Mac changed during review. Choose the profile again.");
+          return void await dialog(t("This Mac changed during review. Choose the profile again."));
         }
         await now.changes.perform(async () => {
           try {
             return await api.turn(profile, agents, "only", found.plan.stamp);
           } catch (error) {
-            await dialog("Could not switch profiles. Refresh and check the changes in Activity → History.");
+            await dialog(t("Could not switch profiles. Refresh and check the changes in Activity → History."));
             throw error;
           }
         });
       } catch {
-        if (active) await dialog("Could not review this profile. Open Profiles and try again.").catch(() => {});
+        if (active) await dialog(t("Could not review this profile. Open Profiles and try again.")).catch(() => {});
       } finally {
         waiting = false;
       }
@@ -153,17 +154,17 @@ export function NativeShortcuts({ data }: { data: Data | null }) {
     <>
       {pending && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-rule px-5 py-3 text-[13px]">
-          {pending === "invalid" ? <p role="alert" className="flex-1">Invalid skill link. Ask for a new link from Discover.</p> : (
+          {pending === "invalid" ? <p role="alert" className="flex-1">{t("Invalid skill link. Ask for a new link from Discover.")}</p> : (
             <>
               <p className="min-w-48 flex-1 [overflow-wrap:anywhere]">
-                Shared skill · {pending.repo}/{pending.path} · {pending.commit.slice(0, 7)}
+                {t("Shared skill · {source} · {commit}", { source: `${pending.repo}/${pending.path}`, commit: pending.commit.slice(0, 7) })}
               </p>
               <Button main size="sm" disabled={!data || !!review} onClick={() => { setReview(pending); setPending(null); }}>
-                Review from GitHub…
+                {t("Review from GitHub…")}
               </Button>
             </>
           )}
-          <Button size="sm" onClick={() => setPending(null)}>Dismiss</Button>
+          <Button size="sm" onClick={() => setPending(null)}>{t("Dismiss")}</Button>
         </div>
       )}
       {review && data && <InstallDialog data={data} source={{ ...review, name: review.path.split("/").at(-1) || review.repo }}

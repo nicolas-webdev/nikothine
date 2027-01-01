@@ -1,5 +1,6 @@
 import { Fragment, memo, useCallback, useMemo, useState } from "react";
 import type { Data } from "../app";
+import { t } from "../i18n";
 import { type MapCellKind, type MapGroup, mapCellKind, mapGroups } from "../map-layout";
 import { Logo } from "../parts";
 import { link } from "../route";
@@ -56,7 +57,7 @@ export const SkillMap = memo(function SkillMap(props: {
     <div
       className="shrink-0 overflow-hidden panel"
       role="img"
-      aria-label="Map of all skills grouped into shared skills and agent-specific built-ins and plugins. The table view has the same facts."
+      aria-label={t("Map of all skills grouped into shared skills and agent-specific built-ins and plugins. The table view has the same facts.")}
       onMouseLeave={() => {
         setHover(null);
         props.leave();
@@ -70,17 +71,17 @@ export const SkillMap = memo(function SkillMap(props: {
               className="truncate border-b border-l border-rule bg-field/70 px-2.5 py-1 text-[11px] leading-4 font-medium text-soft"
               style={{ gridColumn: `span ${sharedCols.length}` }}
             >
-              Shared <span className="font-normal tabular-nums">· {plural(sharedSkillCount, "skill")}</span>
+              {t("Shared")} <span className="font-normal tabular-nums">· {plural(sharedSkillCount, "skill")}</span>
             </span>
             <span
               className="truncate border-b border-l-2 border-edge bg-field/70 px-2.5 py-1 text-[11px] leading-4 font-medium text-soft"
               style={{ gridColumn: `span ${agentCols.length}` }}
             >
-              Built-in &amp; plugins <span className="font-normal tabular-nums">· {plural(agentSkillCount, "skill")}</span>
+              {t("Built-in & plugins")} <span className="font-normal tabular-nums">· {plural(agentSkillCount, "skill")}</span>
             </span>
           </>
         )}
-        <span className="flex items-end border-b border-edge bg-field px-2.5 py-1.5 text-[12px] leading-4 text-soft">Source</span>
+        <span className="flex items-end border-b border-edge bg-field px-2.5 py-1.5 text-[12px] leading-4 text-soft">{t("Source")}</span>
         {all.map((group, col) => (
           <span
             key={`head-${group.band}-${group.name}`}
@@ -104,7 +105,7 @@ export const SkillMap = memo(function SkillMap(props: {
               <span className="min-w-0">
                 <b className="block truncate text-[12px] leading-4 font-semibold">{agent.name}</b>
                 <span className="block truncate text-[12px] leading-4 text-soft tabular-nums">
-                  {number(loaded[row] ?? 0)} loaded
+                  {t("{count} loaded", { count: number(loaded[row] ?? 0) })}
                 </span>
               </span>
             </span>
@@ -175,7 +176,7 @@ export function MapLegend({ showSkipped = false }: { showSkipped?: boolean }) {
     { kind: "red", label: STATE.red },
     { kind: "gray", label: STATE.gray },
     { kind: "absent", label: STATE.none },
-    ...(showSkipped ? [{ kind: "skipped" as const, label: "Skipped by design" }] : []),
+    ...(showSkipped ? [{ kind: "skipped" as const, label: t("Skipped by design") }] : []),
   ];
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-4 text-soft">

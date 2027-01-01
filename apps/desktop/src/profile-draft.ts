@@ -2,6 +2,7 @@ import type { Route } from "./route";
 import { isLoaded } from "./summary";
 import type { AgentId, Profile, Scan } from "./types";
 import { AGENT, order } from "./words";
+import { t } from "./i18n";
 
 /** Profiles store names once, even when several agents or copies load a skill. */
 export function loadedSkills(scan: Scan, agent?: AgentId): Set<string> {
@@ -65,12 +66,12 @@ export function startProfile(draft: ProfileDraft, profiles: Profile[], scan: Sca
     case "edit":
       return draft.source;
     case "duplicate": {
-      const base = "Copy of " + [...draft.source.name].slice(0, 92).join("").trimEnd();
+      const base = t("Copy of {name}", { name: [...draft.source.name].slice(0, 92).join("").trimEnd() });
       return { ...draft.source, id: "", name: uniqueName(profiles, base) };
     }
     case "current": {
       const date = now.toLocaleDateString("sv-SE");
-      const name = uniqueName(profiles, `${draft.agent ? AGENT[draft.agent] : "Current"} · ${date}`);
+      const name = uniqueName(profiles, `${draft.agent ? AGENT[draft.agent] : t("Current")} · ${date}`);
       return { id: "", name, about: "", skills: [...loadedSkills(scan, draft.agent)].sort(order) };
     }
     case "new":

@@ -1,27 +1,25 @@
 #!/usr/bin/env node
-// Checks the documentation: every docs page exists and has the expected shape,
-// and relative links, images and anchors resolve. No dependencies.
+// Checks the documentation: every docs page exists in English and Japanese and
+// has the expected shape, and relative links, images and anchors resolve.
+// No dependencies.
 //
 //   node scripts/check-docs.mjs [root]
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { contributorSlugs, docSlugs, languages } from "../apps/site/build/config.mjs";
 
 const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
 
-// Pages on the website. Keep in step with apps/site/build/config.mjs.
-const USER_DOCS = [
-  "getting-started", "guide", "skills", "mcp-servers", "profiles", "sync", "machines",
-  "gateway", "repair", "cli", "updates", "privacy", "faq", "troubleshooting",
-];
-const CONTRIBUTOR_DOCS = ["architecture", "design", "app-data", "agent-inspection", "releasing"];
-const SLUGS = new Set([...USER_DOCS, ...CONTRIBUTOR_DOCS]);
+// Keep the repository guides and the published site in lockstep.
+const LANGUAGES = Object.keys(languages).filter((code) => code !== "en");
 // The addresses written in the docs, plus those of a fork's build.
 const SITES = [...new Set(["https://nicolas-webdev.github.io/nikothine", process.env.SITE_URL?.trim().replace(/\/+$/, "")].filter(Boolean))];
 const REPOS = [...new Set(["nicolas-webdev/nikothine", process.env.SITE_REPO?.trim()].filter(Boolean))].map((r) => `https://github.com/${r}`);
 const SKIP = new Set([".cursor", ".git", "node_modules", "target"]);
 
+const SLUGS = new Set([...docSlugs, ...contributorSlugs]);
 const errors = [];
 const fail = (file, line, message) => errors.push(`${file}${line ? `:${line}` : ""}: ${message}`);
 const abs = (rel) => path.join(root, rel);
@@ -42,7 +40,7 @@ const top = (rel) => entries(rel).filter((e) => e.isFile() && isMd(e.name)).map(
 const files = [
   ...top(""),
   ...walk("docs"),
-  ...entries("apps").filter((e) => e.isDirectory()).map((e) => `apps/${e.name}/README.md`).filter((f) => existsSync(abs(f))),
+  ...entries("apps").filter((e) => e.isDirectory()).flatMap((e) => top(`apps/${e.name}`).filter((f) => /\/README(?:\.[^.]+)?\.md$/.test(f))),
   ...top(".github"),
 ];
 
@@ -185,10 +183,10 @@ function checkLink(file, { href, line }) {
   const [, address, , hash = ""] = /^([^?#]*)(\?[^#]*)?(?:#(.*))?$/s.exec(href);
   const site = SITES.find((s) => address === s || address.startsWith(`${s}/`));
   if (site) {
-    const m = /^\/docs\/([^/]+?)\/?$/.exec(address.slice(site.length));
-    if (!m) return;
-    if (!SLUGS.has(m[1])) return fail(file, line, `unknown docs page: ${href}`);
-    return checkTarget(file, line, `docs/${m[1]}.md`, hash, href);
+    const m = /^(?:\/([^/]+))?\/docs\/([^/]+?)\/?$/.exec(address.slice(site.length));
+    if (!m || (m[1] && !LANGUAGES.includes(m[1]))) return;
+    if (!SLUGS.has(m[2])) return fail(file, line, `unknown docs page: ${href}`);
+    return checkTarget(file, line, `docs/${m[1] ? `${m[1]}/` : ""}${m[2]}.md`, hash, href);
   }
   const repo = REPOS.find((r) => address.startsWith(`${r}/`));
   const gh = repo && /^\/(?:blob|tree)\/main\/(.+)$/.exec(address.slice(repo.length));
@@ -200,18 +198,31 @@ function checkLink(file, { href, line }) {
   checkTarget(file, line, target || ".", hash, href);
 }
 
-for (const slug of SLUGS) {
-  const file = `docs/${slug}.md`;
+function checkPage(file) {
   if (!existsExact(file)) {
     fail(file, 0, "documented page is missing");
-    continue;
+    return null;
   }
   const { raw, headings } = parse(file);
   const m = /^# \S[^\n]*\n\s*\n(\S[^\n]*)/.exec(raw);
   if (!m || /^(#|!\[|[-*+>|]|```|\d+\.|<)/.test(m[1])) fail(file, 1, "must start with one `# Title` and a summary paragraph");
   for (const h of headings.filter((h) => h.depth === 1).slice(1)) fail(file, h.line, "more than one `# Title`");
+  return headings;
 }
-if (!existsExact("README.md")) fail("README.md", 0, "missing");
+
+const levels = (headings) => headings.map((h) => h.depth).join();
+for (const slug of SLUGS) {
+  const english = checkPage(`docs/${slug}.md`);
+  for (const code of LANGUAGES) {
+    const file = `docs/${code}/${slug}.md`;
+    const own = checkPage(file);
+    // The website pairs headings by position for links and the language switch.
+    if (english && own && levels(own) !== levels(english)) fail(file, 0, `headings do not line up with docs/${slug}.md`);
+  }
+}
+for (const file of ["README.md", "CHANGELOG.md", ...LANGUAGES.flatMap((code) => [`README.${code}.md`, `CHANGELOG.${code}.md`])]) {
+  if (!existsExact(file)) fail(file, 0, "missing");
+}
 
 let count = 0;
 for (const file of files) {

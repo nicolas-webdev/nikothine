@@ -1,6 +1,7 @@
 import { isLoaded } from "./summary";
 import type { AgentId, Scan, Skill, Turn, Turned } from "./types";
 import { list, plural } from "./words";
+import { t } from "./i18n";
 
 export function filterProfileSkills(skills: Skill[], names: string[], text: string, missingOnly: boolean) {
   const known = new Map(skills.map((s) => [s.name, s]));
@@ -39,7 +40,7 @@ export function profileActions(skills: Skill[], names: Set<string>, id: AgentId)
   const here = loaded + inactive.length;
   // Avoid switching off unrelated skills unless a profile skill is loaded or can be enabled.
   const only = on || (loaded > 0 && outside);
-  const why = reasons.size === 1 ? [...reasons][0] : "These skills have no individual switches.";
+  const why = reasons.size === 1 ? [...reasons][0] : t("These skills have no individual switches.");
   return {
     id, here, loaded, present, inactive, absent: [...absent],
     can: { on, off, only }, why: on || off || only || !here ? null : why,
@@ -68,7 +69,7 @@ export function turnPreview({ plan, skipped, turned_on, turned_off }: Turned, tu
   const limited = skipped.length > 0 || plan.refused.length > 0;
   const byAgent = new Map<AgentId, { on: string[]; off: string[] }>();
   if (!plan.edits.length) {
-    const summary = limited ? "Nothing can be changed. See what was skipped below." : "Nothing changes. These switches are already set.";
+    const summary = limited ? t("Nothing can be changed. See what was skipped below.") : t("Nothing changes. These switches are already set.");
     return { agents: [], byAgent, outside: [], limited, summary };
   }
   const outside = new Set<string>();
@@ -80,9 +81,12 @@ export function turnPreview({ plan, skipped, turned_on, turned_off }: Turned, tu
     if (turn === "only" && !step.on) outside.add(step.skill);
   }
   const parts = [
-    turned_on > 0 && `turns on ${plural(turned_on, "skill")}`,
-    turned_off > 0 && `turns off ${plural(turned_off, "skill")}${turn === "only" ? " outside this profile" : ""}`,
+    turned_on > 0 && t("turns on {count}", { count: plural(turned_on, "skill") }),
+    turned_off > 0 && (turn === "only"
+      ? t("turns off {count} outside this profile", { count: plural(turned_off, "skill") })
+      : t("turns off {count}", { count: plural(turned_off, "skill") })),
   ].filter((part): part is string => !!part);
-  const summary = `This ${list(parts)}.` + (turn === "only" && !turned_off ? " No other skills will turn off." : "");
+  const changes = t("This {changes}.", { changes: list(parts) });
+  const summary = turn === "only" && !turned_off ? t("{summary} No other skills will turn off.", { summary: changes }) : changes;
   return { agents: [...byAgent.keys()], byAgent, outside: [...outside], limited, summary };
 }

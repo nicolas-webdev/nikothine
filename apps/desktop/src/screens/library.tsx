@@ -1,3 +1,4 @@
+import { composing } from "../keyboard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachine } from "../api";
 import type { Data } from "../app";
@@ -9,6 +10,7 @@ import {
 import { type Diff, type DiffEntry, type Plan, type Review, failure, previewAssignments, reviewUpdates } from "../library-batch";
 import { address, managed } from "../machines";
 import { Logo } from "../parts";
+import { backendText, rich, t } from "../i18n";
 import { PreviewBox } from "../preview";
 import { link, parse } from "../route";
 
@@ -19,10 +21,13 @@ import { AGENT, day, list, number, plural, time } from "../words";
 
 type Updates = { at: Date; states: Map<string, SourceState> };
 
+/** "This Mac" is also the stored key of the machine, so it is translated only where it is shown. */
+const machineName = (host: string) => (host === "This Mac" ? t("This Mac") : host);
+
 /** Where a master copy came from, in a few words. */
 function originText(entry: Edition): string {
   if (entry.upstream) return `${entry.upstream.repo} · ${entry.upstream.commit.slice(0, 7)}`;
-  return entry.item.kind === "instructions" ? "AGENTS.md · Personal instructions" : "SKILL.md · Personal skill";
+  return entry.item.kind === "instructions" ? t("AGENTS.md · Personal instructions") : t("SKILL.md · Personal skill");
 }
 
 const DIFF_LINES = 14;
@@ -37,7 +42,7 @@ function SourceDiff({ name, change }: { name: string; change: DiffEntry }) {
     left -= lines.length;
     return lines.length ? [{ ...hunk, lines }] : [];
   });
-  const flags = [change.removed ? "Removed" : null, change.executable ? "Program" : null].filter(Boolean).join(" · ");
+  const flags = [change.removed ? t("Removed") : null, change.executable ? t("Program") : null].filter(Boolean).join(" · ");
   return (
     <div className="panel mb-3 overflow-hidden">
       <p className="flex justify-between gap-4 bg-side px-3.5 py-2">
@@ -59,7 +64,7 @@ function SourceDiff({ name, change }: { name: string; change: DiffEntry }) {
       {!all && (
         <button type="button" onClick={() => setAll(true)}
           className="w-full border-t border-rule bg-side px-3.5 py-1.5 text-left font-semibold text-accent hover:underline">
-          Show all {number(total)} lines
+          {t("Show all {count} lines", { count: number(total) })}
         </button>
       )}
     </div>
@@ -174,7 +179,7 @@ export function Library({ data }: { data: Data }) {
   };
   const fetchSource = (request: Extract<LibraryCommand, { op: "fetch" }>, expected?: Item) => run(async () => {
     const doc = await api.library<Document>(request);
-    if (expected && itemKey(expected) !== itemKey(doc.item)) throw new Error("The skill has another name on GitHub now. Import it as a new source.");
+    if (expected && itemKey(expected) !== itemKey(doc.item)) throw new Error(t("The skill has another name on GitHub now. Import it as a new source."));
     await reviewSource(doc);
   });
   const checkUpdates = async () => {
@@ -187,7 +192,7 @@ export function Library({ data }: { data: Data }) {
       const first = states.find(s => s.changed);
       if (first) setOpened(itemKey(first.item));
     } catch (e) {
-      setError(`GitHub could not be checked: ${failure(e)}`);
+      setError(t("GitHub could not be checked: {error}", { error: failure(e) }));
     } finally {
       setChecking(false);
     }
@@ -239,9 +244,9 @@ export function Library({ data }: { data: Data }) {
     try {
       await previewGroup(saved.filter(e => keys.has(itemKey(e.item))));
     } catch (error) {
-      failures.push(`Could not preview agent copies · ${failure(error)}`);
+      failures.push(t("Could not preview agent copies · {error}", { error: failure(error) }));
     }
-    if (failures.length) setError(`${keys.size} of ${selected.length} saved. ${failures.join(" · ")}`);
+    if (failures.length) setError(t("{saved} of {total} saved. {errors}", { saved: keys.size, total: selected.length, errors: failures.join(" · ") }));
   });
   const preview = (place: Placement, baseline: string | null, saved: string | null, digest: string, write: Plan["write"]) => run(async () => {
     if (here !== host) return;
@@ -256,6 +261,7 @@ export function Library({ data }: { data: Data }) {
     const pref = preference(host, place);
     if (host !== here || pref?.mode !== "assigned" || pref.baseline !== (plan.saved === undefined ? delivery.baseline : plan.saved) ||
       !saved.some(e => itemKey(e.item) === itemKey(place.item) && e.digest === digest)) {
+      // Activity classifies the original cause before it is localized.
       throw new Error("The assignment or the master copy changed. Preview again");
     }
     const receipt = await api.applyLibrary(delivery, preview.stamp);
@@ -302,39 +308,39 @@ export function Library({ data }: { data: Data }) {
   const hasInstructions = entries?.some(e => e.item.kind === "instructions");
   const adders = (main: boolean) => (
     <>
-      <Button main={main} icon="plus" disabled={locked} onClick={() => setNewSkill("")}>Write a skill</Button>
-      <Button icon="download" disabled={locked} onClick={openInventory}>Import from this Mac</Button>
-      <Button icon="globe" disabled={locked} onClick={() => setGithub(true)}>Import from GitHub…</Button>
+      <Button main={main} icon="plus" disabled={locked} onClick={() => setNewSkill("")}>{t("Write a skill")}</Button>
+      <Button icon="download" disabled={locked} onClick={openInventory}>{t("Import from this Mac")}</Button>
+      <Button icon="globe" disabled={locked} onClick={() => setGithub(true)}>{t("Import from GitHub…")}</Button>
 
-      {!hasInstructions && <Button icon="instructions" disabled={locked} onClick={writeInstructions}>Write shared instructions</Button>}
+      {!hasInstructions && <Button icon="instructions" disabled={locked} onClick={writeInstructions}>{t("Write shared instructions")}</Button>}
     </>
   );
 
   return (
     <div className="mx-auto w-full max-w-[920px] pb-4">
       <Title
-        about="Save skills and instructions here, then preview updates for each agent."
+        about={t("Save skills and instructions here, then preview updates for each agent.")}
         count={entries?.length ? number(entries.length) : undefined}
         aside={fromGitHub.length > 0 && (
           <Button icon="reload" disabled={checking || busy || !!draft} onClick={() => void checkUpdates()}
-            title={`Ask GitHub whether ${plural(fromGitHub.length, "source")} changed there`}>
-            Check for updates
+            title={t("Ask GitHub whether {sources} changed there", { sources: plural(fromGitHub.length, "source") })}>
+            {t("Check for updates")}
           </Button>
         )}
       >
-        Library
+        {t("Library")}
         {(pending || checking) && <Icon name="reload" className="ml-2 inline-block size-4 spin-slow text-soft" />}
       </Title>
       {error && (
         <p role="alert" className="mb-4 flex items-start gap-2 rounded-[10px] border border-blocked/30 bg-raised px-3.5 py-2.5 text-[12px] leading-5 text-blocked">
           <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{error}</span>
-          <Tool icon="close" label="Dismiss" onClick={() => setError("")} className="-my-1 -mr-1.5" />
+          <Tool icon="close" label={t("Dismiss")} onClick={() => setError("")} className="-my-1 -mr-1.5" />
         </p>
       )}
       {(pending || checking) && (
         <p role="status" className="sr-only">
-          {checking ? `Asking GitHub about ${plural(fromGitHub.length, "source")}…` : "Reading or saving the Library copy…"}
+          {checking ? t("Asking GitHub about {sources}…", { sources: plural(fromGitHub.length, "source") }) : t("Reading or saving the Library copy…")}
         </p>
       )}
       {updates && (
@@ -342,37 +348,38 @@ export function Library({ data }: { data: Data }) {
           <Icon name={changedCount > 0 ? "info" : "checkCircle"} className={`size-4 shrink-0 ${changedCount > 0 ? "text-accent" : "text-loaded"}`} />
           <span className="min-w-0 flex-1">
             {savedCount > 0
-              ? `Saved ${plural(savedCount, "update")} in the Library. Agent files stay unchanged until you confirm.`
+              ? t("Saved {updates} in the Library. Agent files stay unchanged until you confirm.", { updates: plural(savedCount, "update") })
               : updatesText([...updates.states.values()])}
-            {changedCount > 0 && !savedCount && " Review each update before saving it to the Library."}
+            {changedCount > 0 && !savedCount && t(" Review each update before saving it to the Library.")}
           </span>
           {changedCount > 0 && (
             <Button main size="sm" disabled={locked || checking} onClick={() => void run(async () => {
               setSelected([]);
               setBatch(await reviewUpdates(api, changed));
-            })}>Review {plural(changedCount, "update")}…</Button>
+            })}>{t("Review {updates}…", { updates: plural(changedCount, "update") })}</Button>
           )}
-          <span className="text-soft">Checked at {time(updates.at)}</span>
+          <span className="text-soft">{t("Checked at {time}", { time: time(updates.at) })}</span>
         </p>
       )}
 
       {deployment && (
-        <section aria-label="Assigned previews" className="panel mb-4 space-y-3 p-4">
+        <section aria-label={t("Assigned previews")} className="panel mb-4 space-y-3 p-4">
           <div className="flex items-center gap-2">
-            <h2 className="mr-auto font-semibold">Assigned copies on {host}</h2>
-            <Tool icon="close" label="Close previews" onClick={() => setDeployment(null)} />
+            <h2 className="mr-auto font-semibold">{t("Assigned copies on {machine}", { machine: machineName(host) })}</h2>
+            <Tool icon="close" label={t("Close previews")} onClick={() => setDeployment(null)} />
           </div>
           <p className="text-[13px] text-soft">{deployment.plans.length
-            ? "Confirm each agent copy separately. You can undo each change."
-            : "No pending changes to preview."}</p>
-          {deployment.skipped.map((reason, i) => <p key={i} className="text-[12px] text-limited [overflow-wrap:anywhere]">Skipped · {reason}</p>)}
+            ? t("Confirm each agent copy separately. You can undo each change.")
+            : t("No pending changes to preview.")}</p>
+          {deployment.skipped.map((reason, i) => <p key={i} className="text-[12px] text-limited [overflow-wrap:anywhere]">{t("Skipped · {reason}", { reason })}</p>)}
           {deployment.plans.map(p => {
-            const title = `${p.write === "update" ? "Update" : "Install"} ${itemName(p.delivery.document.item)} in ${AGENT[p.delivery.agent]}`;
+            const names = { name: itemName(p.delivery.document.item), agent: AGENT[p.delivery.agent] };
+            const title = p.write === "update" ? t("Update {name} in {agent}", names) : t("Install {name} in {agent}", names);
             return (
               <div key={title} className="space-y-2 border-t border-rule pt-3">
                 <h3 className="font-medium [overflow-wrap:anywhere]">{title}</h3>
                 <PreviewBox look={{ preview: p.preview }} home={data.home} />
-                <Button size="sm" disabled={busy} label={title} onClick={() => void apply(p)}>{p.write === "update" ? "Update" : "Install"}</Button>
+                <Button size="sm" disabled={busy} label={title} onClick={() => void apply(p)}>{p.write === "update" ? t("Update") : t("Install")}</Button>
               </div>
             );
           })}
@@ -380,10 +387,10 @@ export function Library({ data }: { data: Data }) {
       )}
 
       {entries !== null && entries.length > 0 && (
-        <section aria-label="Add to the Library" className="mb-5 flex flex-wrap items-center gap-2">
+        <section aria-label={t("Add to the Library")} className="mb-5 flex flex-wrap items-center gap-2">
           {adders(false)}
           <a href={link(["discover"])} className="ml-1 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-medium text-accent hover:underline">
-            Discover skills
+            {t("Discover skills")}
             <Icon name="next" className="size-3" />
           </a>
         </section>
@@ -394,13 +401,13 @@ export function Library({ data }: { data: Data }) {
           pick={(file, digest) => void run(async () => reviewSource(await api.library<Document>({ op: "capture", file, digest })))} />
       )}
       {draft && (
-        <section aria-label={`Edit ${itemName(draft.item)}`} className="card mb-5 overflow-hidden">
+        <section aria-label={t("Edit {name}", { name: itemName(draft.item) })} className="card mb-5 overflow-hidden">
           <header className="flex flex-wrap items-center gap-2 px-4 py-3">
             <h2 className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[17px] leading-6 font-semibold tracking-[-0.01em]">{itemName(draft.item)}</h2>
-            <Badge tone="neutral">{draft.item.kind === "instructions" ? "Instructions" : "Skill"}</Badge>
+            <Badge tone="neutral">{draft.item.kind === "instructions" ? t("Instructions") : t("Skill")}</Badge>
           </header>
           {draft.item.kind === "instructions" && (
-            <p className="px-4 pt-3 text-[13px] leading-[18px] text-soft">Write rules for all projects here. After saving, choose which agents receive them.</p>
+            <p className="px-4 pt-3 text-[13px] leading-[18px] text-soft">{t("Write rules for all projects here. After saving, choose which agents receive them.")}</p>
           )}
           {Object.entries(draft.files).map(([name, value]) => (
             <div key={name} className="px-4 py-3">
@@ -415,6 +422,7 @@ export function Library({ data }: { data: Data }) {
                   autoFocus={name === "SKILL.md" || name === "AGENTS.md"}
                   value={value}
                   onKeyDown={e => {
+                    if (composing(e.nativeEvent)) return;
                     if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
                       e.preventDefault();
                       if (!busy) void run(() => reviewSource(draft));
@@ -428,19 +436,19 @@ export function Library({ data }: { data: Data }) {
           {draft.upstream && (
             <p className="flex items-start gap-2 px-4 py-2.5 text-[12px] leading-4 text-limited">
               <Icon name="warning" className="mt-px size-3.5 shrink-0" />
-              A change makes this your own copy, and updates from GitHub stop.
+              {t("A change makes this your own copy, and updates from GitHub stop.")}
             </p>
           )}
           <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
-            <span className="mr-auto text-[12px] text-soft">Saving to the Library leaves agent files unchanged.</span>
-            <Button disabled={busy} onClick={() => edit(null)}>Cancel</Button>
-            <Button main disabled={busy} onClick={() => void run(() => reviewSource(draft))}>Review and save…</Button>
+            <span className="mr-auto text-[12px] text-soft">{t("Saving to the Library leaves agent files unchanged.")}</span>
+            <Button disabled={busy} onClick={() => edit(null)}>{t("Cancel")}</Button>
+            <Button main disabled={busy} onClick={() => void run(() => reviewSource(draft))}>{t("Review and save…")}</Button>
           </footer>
         </section>
       )}
       {entries === null && loadError !== null && (
-        <EmptyState art="error" title="The Library could not be read"
-          actions={<Button main icon="reload" onClick={reload}>Try again</Button>}>
+        <EmptyState art="error" title={t("The Library could not be read")}
+          actions={<Button main icon="reload" onClick={reload}>{t("Try again")}</Button>}>
           <span className="[overflow-wrap:anywhere]">{loadError}</span>
         </EmptyState>
       )}
@@ -450,11 +458,11 @@ export function Library({ data }: { data: Data }) {
         </div>
       )}
       {entries?.length === 0 && !draft && personal === null && (
-        <EmptyState art="door" title="Add your first skill or instructions" actions={<div className="flex flex-wrap gap-2">{adders(true)}</div>}>
+        <EmptyState art="door" title={t("Add your first skill or instructions")} actions={<div className="flex flex-wrap gap-2">{adders(true)}</div>}>
           <ol className="list-decimal space-y-1 pl-4 text-left">
-            <li>Write or import a file to save a copy in the Library.</li>
-            <li>Choose which agents get it, and see where their copies differ.</li>
-            <li>Preview the files and confirm each install or update.</li>
+            <li>{t("Write or import a file to save a copy in the Library.")}</li>
+            <li>{t("Choose which agents get it, and see where their copies differ.")}</li>
+            <li>{t("Preview the files and confirm each install or update.")}</li>
           </ol>
         </EmptyState>
       )}
@@ -462,25 +470,25 @@ export function Library({ data }: { data: Data }) {
       {entries && entries.length > 0 && (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.014em]">Saved on this Mac</h2>
+            <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.014em]">{t("Saved on this Mac")}</h2>
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-[12px] text-soft">
               {assigned && <Button size="sm" icon="eye" disabled={locked || readingCopies}
-                onClick={() => void run(() => previewGroup(entries))}>Preview assigned copies…</Button>}
+                onClick={() => void run(() => previewGroup(entries))}>{t("Preview assigned copies…")}</Button>}
               <label className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0">Agent copies on</span>
+                <span className="shrink-0">{t("Agent copies on")}</span>
                 {machines.length > 1 ? (
                   <select className="field-control h-7 min-w-0 max-w-60 text-[12px] text-ink" value={host}
                     disabled={busy} onChange={e => { setDeployment(null); setHost(e.target.value); }}>
-                    {machines.map(machine => <option key={machine}>{machine}</option>)}
+                    {machines.map(machine => <option key={machine} value={machine}>{machineName(machine)}</option>)}
                   </select>
-                ) : <b className="font-medium text-ink">{host}</b>}
+                ) : <b className="font-medium text-ink">{machineName(host)}</b>}
               </label>
-              <Tool icon="reload" label="Recheck agent copies" disabled={busy || readingCopies || host !== here}
+              <Tool icon="reload" label={t("Recheck agent copies")} disabled={busy || readingCopies || host !== here}
                 className={host !== here ? "invisible" : undefined}
                 iconClassName={readingCopies ? "size-3.5 spin-slow" : "size-3.5"} onClick={() => recheck(n => n + 1)} />
             </div>
           </div>
-          {copyError && <p role="alert" className="mb-3 text-blocked [overflow-wrap:anywhere]">Could not check agent files. {copyError} Use Recheck agent copies to try again.</p>}
+          {copyError && <p role="alert" className="mb-3 text-blocked [overflow-wrap:anywhere]">{t("Could not check agent files. {error} Use Recheck agent copies to try again.", { error: copyError })}</p>}
           <ul className="card overflow-hidden">
             {entries.map(entry => {
               const key = itemKey(entry.item);
@@ -501,8 +509,8 @@ export function Library({ data }: { data: Data }) {
                     <span className="min-w-[10rem] flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{itemName(entry.item)}</span>
-                        {update?.changed && <Badge tone="accent"><Icon name="download" className="size-3" />New version on GitHub</Badge>}
-                        {update?.error && <Badge tone="limited">Not checked</Badge>}
+                        {update?.changed && <Badge tone="accent"><Icon name="download" className="size-3" />{t("New version on GitHub")}</Badge>}
+                        {update?.error && <Badge tone="limited">{t("Not checked")}</Badge>}
                       </span>
                       <span className="block text-[12px] leading-4 text-soft [overflow-wrap:anywhere]">{originText(entry)}</span>
                     </span>
@@ -534,58 +542,60 @@ export function Library({ data }: { data: Data }) {
             })}
           </ul>
           {current === undefined && entries.length > 1 && (
-            <p className="mt-2 text-[12px] text-soft">Open a row to see the saved files and track copies in each agent.</p>
+            <p className="mt-2 text-[12px] text-soft">{t("Open a row to see the saved files and track copies in each agent.")}</p>
           )}
         </>
       )}
       {newSkill !== null && (
-        <Dialog local frame={frame} title="Write a skill" confirm="Start writing" onClose={() => setNewSkill(null)}
-          note="Nothing is saved yet."
+        <Dialog local frame={frame} title={t("Write a skill")} confirm={t("Start writing")} onClose={() => setNewSkill(null)}
+          note={t("Nothing is saved yet.")}
           onConfirm={startDraft}>
           <label className="mt-2 block text-[12px] font-medium">
-            Name
+            {t("Name")}
             <input className="field-control mt-1.5 w-full" value={newSkill} maxLength={128} autoFocus spellCheck={false} autoCapitalize="none"
               placeholder="my-skill" onChange={e => setNewSkill(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter" && startDraft) { e.preventDefault(); startDraft(); } }} />
+              onKeyDown={e => { if (!composing(e.nativeEvent) && e.key === "Enter" && startDraft) { e.preventDefault(); startDraft(); } }} />
           </label>
-          <p className="mt-2 text-[13px] leading-[18px] text-soft">You type it after a slash to call the skill. Use letters, numbers, dashes, underscores or dots, and no spaces.</p>
-          {nameTaken && <p role="alert" className="mt-2 text-[12px] leading-4 text-blocked">A skill with this name is already in the Library.</p>}
+          <p className="mt-2 text-[13px] leading-[18px] text-soft">{t("You type it after a slash to call the skill. Use letters, numbers, dashes, underscores or dots, and no spaces.")}</p>
+          {nameTaken && <p role="alert" className="mt-2 text-[12px] leading-4 text-blocked">{t("A skill with this name is already in the Library.")}</p>}
         </Dialog>
       )}
 
       {github && (
-        <Dialog local frame={frame} title="Import a skill from GitHub" confirm="Read from GitHub" onClose={() => setGithub(false)}
-          note="You review every file before it is saved."
+        <Dialog local frame={frame} title={t("Import a skill from GitHub")} confirm={t("Read from GitHub")} onClose={() => setGithub(false)}
+          note={t("You review every file before it is saved.")}
           onConfirm={!repo.trim() || busy || !!draft ? null : () => { setGithub(false); void fetchSource({ op: "fetch", repo: repo.trim(), path: path.trim() }); }}>
           <p className="mt-1 text-[13px] leading-5 text-soft">
-            nikothine reads the folder at its latest commit with gh on this Mac, and keeps that version. Check for updates later to see whether it changed.
+            {t("nikothine reads the folder at its latest commit with gh on this Mac, and keeps that version. Check for updates later to see whether it changed.")}
           </p>
           <div className="mt-4 space-y-3">
             <label className="block text-[12px] font-medium">
-              Repository
+              {t("Repository")}
               <input className="field-control mt-1.5 w-full" placeholder="owner/repository" value={repo} spellCheck={false} autoCapitalize="none" autoFocus
                 onChange={e => setRepo(e.target.value)} />
             </label>
             <label className="block text-[12px] font-medium">
-              Folder that holds SKILL.md
-              <input className="field-control mt-1.5 w-full" placeholder="skills/my-skill, or empty for the top folder" value={path} spellCheck={false} autoCapitalize="none"
+              {t("Folder that holds SKILL.md")}
+              <input className="field-control mt-1.5 w-full" placeholder={t("skills/my-skill, or empty for the top folder")} value={path} spellCheck={false} autoCapitalize="none"
                 onChange={e => setPath(e.target.value)} />
             </label>
           </div>
           <p className="mt-3 text-[13px] leading-[18px] text-soft">
-            To search skills.sh instead, use <a href={link(["discover"])} onClick={() => setGithub(false)} className="font-medium text-accent hover:underline">Discover</a>.
+            {rich("To search skills.sh instead, use {link}.", {
+              link: <a href={link(["discover"])} onClick={() => setGithub(false)} className="font-medium text-accent hover:underline">{t("Discover")}</a>,
+            })}
           </p>
         </Dialog>
       )}
       {contents && (
-        <Dialog local wide frame={frame} title={itemName(contents.item)} note="Library copy on this Mac"
-          cancelLabel="Done" confirm="Edit Library copy" onClose={() => setContents(null)}
+        <Dialog local wide frame={frame} title={itemName(contents.item)} note={t("Library copy on this Mac")}
+          cancelLabel={t("Done")} confirm={t("Edit Library copy")} onClose={() => setContents(null)}
           onConfirm={busy || draft ? null : () => { setContents(null); edit(contents); }}>
           {Object.entries(contents.files).sort(([a], [b]) => Number(b === "SKILL.md") - Number(a === "SKILL.md"))
             .map(([name, text], i) => (
               <details key={name} open={i === 0} className="mb-2 rounded-control bg-field">
                 <summary className="cursor-pointer px-3 py-2 font-medium [overflow-wrap:anywhere]">
-                  {name} {contents.programs.includes(name) && <Badge tone="limited">Executable</Badge>}
+                  {name} {contents.programs.includes(name) && <Badge tone="limited">{t("Executable")}</Badge>}
                 </summary>
                 <pre className="cursor-text border-t border-rule p-3 font-mono text-[12px] leading-5 whitespace-pre-wrap select-text [overflow-wrap:anywhere]">{text}</pre>
               </details>
@@ -593,39 +603,39 @@ export function Library({ data }: { data: Data }) {
         </Dialog>
       )}
       {forget && (
-        <Dialog local frame={frame} title={`Remove ${itemName(forget.item)} from the Library?`}
-          destructive confirm="Remove from Library" onClose={() => setForget(null)}
-          onConfirm={busy ? null : () => void remove(forget)} note="Installed copies stay in place.">
-          <p>This removes the saved copy on this Mac and its assignments and exclusions across machines. You can’t undo it.</p>
+        <Dialog local frame={frame} title={t("Remove {name} from the Library?", { name: itemName(forget.item) })}
+          destructive confirm={t("Remove from Library")} onClose={() => setForget(null)}
+          onConfirm={busy ? null : () => void remove(forget)} note={t("Installed copies stay in place.")}>
+          <p>{t("This removes the saved copy on this Mac and its assignments and exclusions across machines. You can’t undo it.")}</p>
           {error && <p role="alert" className="mt-2 text-blocked [overflow-wrap:anywhere]">{error}</p>}
         </Dialog>
       )}
       {exception && (
-        <Dialog local frame={frame} title={`Exclude ${AGENT[exception.agent]} from ${itemName(exception.item)}`}
-          confirm="Exclude" onClose={() => setException(null)} note={`On ${host}. Files stay where they are.`}
+        <Dialog local frame={frame} title={t("Exclude {agent} from {name}", { agent: AGENT[exception.agent], name: itemName(exception.item) })}
+          confirm={t("Exclude")} onClose={() => setException(null)} note={t("On {machine}. Files stay where they are.", { machine: machineName(host) })}
           onConfirm={!reason.trim() ? null : () => {
             setDeployment(null);
             savePreference(host, exception, { mode: "excluded", reason: reason.trim(), date: day(Date.now() / 1000) });
             setException(null);
             redraw(n => n + 1);
           }}>
-          <p className="mt-1 text-[13px] leading-5 text-soft">This removes any assignment and saves a dated reason on this Mac. Clear the exclusion to assign this agent again.</p>
+          <p className="mt-1 text-[13px] leading-5 text-soft">{t("This removes any assignment and saves a dated reason on this Mac. Clear the exclusion to assign this agent again.")}</p>
           <label className="mt-3 block text-[12px] font-medium">
-            Reason
-            <input className="field-control mt-1.5 w-full" value={reason} maxLength={300} autoFocus placeholder="For example, Codex has its own version"
+            {t("Reason")}
+            <input className="field-control mt-1.5 w-full" value={reason} maxLength={300} autoFocus placeholder={t("For example, Codex has its own version")}
               onChange={e => setReason(e.target.value)} />
           </label>
         </Dialog>
       )}
       {batch && (
-        <Dialog local wide frame={frame} title="Review GitHub updates"
-          note={host === here ? "Save to the Library and preview assigned copies. Agent files stay unchanged." : "Only the Library changes. Connect to the selected machine to preview its files."}
-          confirm={`Save selected (${selected.length})`} onClose={() => { setBatch(null); setSelected([]); }}
+        <Dialog local wide frame={frame} title={t("Review GitHub updates")}
+          note={host === here ? t("Save to the Library and preview assigned copies. Agent files stay unchanged.") : t("Only the Library changes. Connect to the selected machine to preview its files.")}
+          confirm={t("Save selected ({count})", { count: selected.length })} onClose={() => { setBatch(null); setSelected([]); }}
           onConfirm={busy || !selected.length ? null : () => void saveSelected()}>
           {batch.errors.map((message, i) => <p key={i} className="mb-2 text-limited [overflow-wrap:anywhere]">{message}</p>)}
           {batch.reviews.length > 1 && (
             <Button size="sm" onClick={() => setSelected(selected.length === batch.reviews.length ? [] : batch.reviews)}>
-              {selected.length === batch.reviews.length ? "Clear selection" : "Select all"}
+              {selected.length === batch.reviews.length ? t("Clear selection") : t("Select all")}
             </Button>
           )}
           {batch.reviews.map(r => (
@@ -642,9 +652,9 @@ export function Library({ data }: { data: Data }) {
         </Dialog>
       )}
       {review && (
-        <Dialog local wide frame={frame} title={review.previous ? `Update ${itemName(review.document.item)} in the Library` : `Save ${itemName(review.document.item)} in the Library`}
-          note="Only the Library on this Mac changes. Agent files stay as they are."
-          confirm={review.previous ? "Update Library copy" : "Save to Library"}
+        <Dialog local wide frame={frame} title={review.previous ? t("Update {name} in the Library", { name: itemName(review.document.item) }) : t("Save {name} in the Library", { name: itemName(review.document.item) })}
+          note={t("Only the Library on this Mac changes. Agent files stay as they are.")}
+          confirm={review.previous ? t("Update Library copy") : t("Save to Library")}
           onConfirm={review.previous && Object.keys(review.diff).length === 0 ? null : () => {
             setReview(null);
             void run(async () => savedSources(await saveSource(review), new Set([itemKey(review.document.item)])));
@@ -661,12 +671,14 @@ export function Library({ data }: { data: Data }) {
           {Object.keys(review.diff).length === 0 && (
             <p className="mt-2 flex items-center gap-2 text-[13px] leading-5 text-soft">
               <Icon name="checkCircle" className="size-4 text-loaded" />
-              {review.previous ? "The Library copy already matches." : "It has no files."}
+              {review.previous ? t("The Library copy already matches.") : t("It has no files.")}
             </p>
           )}
           {Object.keys(review.diff).length > 0 && (
             <p className="mt-2 text-[13px] leading-[18px] text-soft">
-              {plural(Object.keys(review.diff).length, "file")} {review.previous ? "to change in the Library" : "to save on this Mac"}.
+              {review.previous
+                ? t("{files} to change in the Library.", { files: plural(Object.keys(review.diff).length, "file") })
+                : t("{files} to save on this Mac.", { files: plural(Object.keys(review.diff).length, "file") })}
             </p>
           )}
           <div className="mt-3">
@@ -676,10 +688,14 @@ export function Library({ data }: { data: Data }) {
       )}
       {plan && (
         <Dialog wide frame={frame}
-          title={`${plan.write === "update" ? "Update" : "Install"} ${itemName(plan.delivery.document.item)} in ${AGENT[plan.delivery.agent]}`}
-          note="Undo restores the previous files. The agent stays assigned." confirm={plan.write === "update" ? "Update" : "Install"}
+          title={plan.write === "update"
+            ? t("Update {name} in {agent}", { name: itemName(plan.delivery.document.item), agent: AGENT[plan.delivery.agent] })
+            : t("Install {name} in {agent}", { name: itemName(plan.delivery.document.item), agent: AGENT[plan.delivery.agent] })}
+          note={t("Undo restores the previous files. The agent stays assigned.")} confirm={plan.write === "update" ? t("Update") : t("Install")}
           onConfirm={data.changes.busy ? null : () => { setPlan(null); void apply(plan); }} onClose={() => setPlan(null)}>
-          <p className="mb-3 text-[13px] leading-5 text-soft">The Library on this Mac will {plan.write === "update" ? "replace" : "create"} the following files on <b>{here}</b>.</p>
+          <p className="mb-3 text-[13px] leading-5 text-soft">{plan.write === "update"
+            ? rich("The Library on this Mac will replace the following files on {machine}.", { machine: <b>{machineName(here)}</b> })
+            : rich("The Library on this Mac will create the following files on {machine}.", { machine: <b>{machineName(here)}</b> })}</p>
           <PreviewBox look={{ preview: plan.preview }} home={data.home} />
         </Dialog>
       )}
@@ -697,7 +713,7 @@ function Holders({ view, entry, host, copies }: { view: Overview; entry: Edition
     return { agent, status: standing(pref, copies[i], state) };
   });
   return (
-    <span className="flex shrink-0 items-center gap-1.5" title={words.map(w => `${AGENT[w.agent]}: ${w.status.label}`).join("\n")}>
+    <span className="flex shrink-0 items-center gap-1.5" title={words.map(w => t("{agent}: {status}", { agent: AGENT[w.agent], status: w.status.label })).join("\n")}>
       {words.map(({ agent, status }) => (
         <span key={agent} className="relative inline-flex">
           <Logo id={agent} className="size-4 text-[15px]" />
@@ -706,7 +722,7 @@ function Holders({ view, entry, host, copies }: { view: Overview; entry: Edition
           </span>
         </span>
       ))}
-      <span className="sr-only">{list(words.map(w => `${AGENT[w.agent]} ${w.status.label.toLowerCase()}`))}</span>
+      <span className="sr-only">{list(words.map(w => t("{agent} {status}", { agent: AGENT[w.agent], status: w.status.label.toLowerCase() })))}</span>
     </span>
   );
 }
@@ -743,38 +759,40 @@ function SourceDetail(props: {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
         <p className="min-w-0 flex-1 basis-60 text-[13px] leading-[18px] text-soft [overflow-wrap:anywhere]">
           {entry.upstream ? (
-            <>Saved from <b className="font-medium text-ink">{entry.upstream.repo}{entry.upstream.path && "/" + entry.upstream.path}</b>. Editing stops GitHub updates.</>
+            rich("Saved from {source}. Editing stops GitHub updates.", {
+              source: <b className="font-medium text-ink">{entry.upstream.repo}{entry.upstream.path && "/" + entry.upstream.path}</b>,
+            })
           ) : instructions ? (
-            "These rules apply across projects. Editing here changes the Library copy only."
+            t("These rules apply across projects. Editing here changes the Library copy only.")
           ) : (
-            "This skill is saved here. Each agent keeps its own copy until you update it."
+            t("This skill is saved here. Each agent keeps its own copy until you update it.")
           )}
-          {update?.error && <span className="mt-1 block text-limited">GitHub could not be checked. {update.error}</span>}
+          {update?.error && <span className="mt-1 block text-limited">{t("GitHub could not be checked. {error}", { error: backendText(update.error) })}</span>}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {entry.upstream && (
             <Button size="sm" main={update?.changed} icon={update?.changed ? "download" : "reload"} disabled={busy || props.draft} onClick={props.review}>
-              {update?.changed ? "Review update…" : "Check GitHub…"}
+              {update?.changed ? t("Review update…") : t("Check GitHub…")}
             </Button>
           )}
-          <Button size="sm" icon="eye" disabled={busy} onClick={props.view}>{instructions ? "View rules" : "View files"}</Button>
-          <Button size="sm" icon="edit" disabled={busy || props.draft} onClick={props.edit}>Edit</Button>
-          <Button size="sm" variant="ghost" icon="trash" disabled={busy || props.draft} onClick={props.remove}>Remove…</Button>
+          <Button size="sm" icon="eye" disabled={busy} onClick={props.view}>{instructions ? t("View rules") : t("View files")}</Button>
+          <Button size="sm" icon="edit" disabled={busy || props.draft} onClick={props.edit}>{t("Edit")}</Button>
+          <Button size="sm" variant="ghost" icon="trash" disabled={busy || props.draft} onClick={props.remove}>{t("Remove…")}</Button>
         </div>
       </div>
       <div className="overflow-hidden rounded-[10px] border border-rule">
         <div className="flex min-h-16 items-center gap-2.5 bg-field/70 px-3 py-2">
           <Icon name={allManaged ? "shield" : "agents"} className="size-4 text-soft" />
           <div className="min-w-0 flex-1 text-[12px] leading-[17px] text-soft">
-            <h3 className="text-[13px] font-semibold text-ink [overflow-wrap:anywhere]">Agent copies on {host}</h3>
+            <h3 className="text-[13px] font-semibold text-ink [overflow-wrap:anywhere]">{t("Agent copies on {machine}", { machine: machineName(host) })}</h3>
             <p>{allManaged
-              ? "The Library can’t overwrite these files. Use the installer to update them."
+              ? t("The Library can’t overwrite these files. Use the installer to update them.")
               : canCheck
-              ? "Assign to track differences. Preview and confirm to change files."
-              : "You can assign agents here. Select this machine in the sidebar to check its files and preview changes."}</p>
+              ? t("Assign to track differences. Preview and confirm to change files.")
+              : t("You can assign agents here. Select this machine in the sidebar to check its files and preview changes.")}</p>
           </div>
         </div>
-        <ul aria-label={`Agent copies on ${host}`} aria-busy={props.reading} className="divide-y divide-rule">
+        <ul aria-label={t("Agent copies on {machine}", { machine: machineName(host) })} aria-busy={props.reading} className="divide-y divide-rule">
           {agents.map((agent, i) => {
             if (hide && absent.includes(agent)) return null;
             const place = { item: entry.item, agent };
@@ -796,7 +814,7 @@ function SourceDetail(props: {
                       <span className="text-[13px] leading-5 font-medium">{AGENT[agent]}</span>
                       <Badge tone={status.tone}>
                         {blocked && !excluded ? <Icon name="shield" className="size-3" /> : <Mark state={status.mark} className="size-2.5" />}
-                        {checking && !excluded ? "Checking…" : status.label}
+                        {checking && !excluded ? t("Checking…") : status.label}
                       </Badge>
                     </div>
                     <p className={`mt-0.5 text-[12px] leading-4 text-soft ${status.detail ? "[overflow-wrap:anywhere]" : "truncate"}`}
@@ -807,26 +825,26 @@ function SourceDetail(props: {
                   className="ml-auto flex flex-wrap items-center justify-end gap-1.5 @max-[635px]:gap-0.5 @max-[635px]:[&_button]:px-1.5">
                   {pref?.mode === "assigned" && status.write && canCheck && (
                     <Button variant="tinted" icon="eye" size="sm" disabled={busy || props.reading}
-                      className="@max-[635px]:[&_svg]:hidden" title={status.write === "install" ? "Preview install" : "Preview update"}
+                      className="@max-[635px]:[&_svg]:hidden" title={status.write === "install" ? t("Preview install") : t("Preview update")}
                       onClick={() => status.write && props.preview(place, baseline, pref.baseline, status.write)}>
-                      <span className="@max-[635px]:sr-only">{status.write === "install" ? "Preview install…" : "Preview update…"}</span>
-                      <span aria-hidden className="@min-[635px]:hidden">Preview…</span>
+                      <span className="@max-[635px]:sr-only">{status.write === "install" ? t("Preview install…") : t("Preview update…")}</span>
+                      <span aria-hidden className="@min-[635px]:hidden">{t("Preview…")}</span>
                     </Button>
                   )}
                   {pref ? (
                     <Button size="sm" disabled={busy} onClick={() => props.change(place, null)}
-                      title={excluded ? "Remove the saved reason. This agent stays unassigned." : "Stop tracking this copy. Its files stay in place."}>
-                      {excluded ? "Clear exclusion" : "Unassign"}
+                      title={excluded ? t("Remove the saved reason. This agent stays unassigned.") : t("Stop tracking this copy. Its files stay in place.")}>
+                      {excluded ? t("Clear exclusion") : t("Unassign")}
                     </Button>
                   ) : !blocked && (
-                    <Button size="sm" disabled={busy || (canCheck && !copy)} title="Track this copy without changing any files."
+                    <Button size="sm" disabled={busy || (canCheck && !copy)} title={t("Track this copy without changing any files.")}
                       onClick={() => props.change(place, { mode: "assigned", baseline: state === "Current" ? entry.digest : null })}>
-                      Assign
+                      {t("Assign")}
                     </Button>
                   )}
                   {!excluded && (
                     <Button variant="ghost" size="sm" disabled={busy} onClick={() => props.exclude(place)}
-                      title="Keep this agent separate and record a reason.">Exclude…</Button>
+                      title={t("Keep this agent separate and record a reason.")}>{t("Exclude…")}</Button>
                   )}
                 </div>
               </li>
@@ -836,12 +854,17 @@ function SourceDetail(props: {
         {absent.length > 0 && absent.length < agents.length && (
           <button type="button" aria-expanded={showAbsent} onClick={() => setShowAbsent(!showAbsent)}
             className="w-full border-t border-rule px-3 py-2 text-left text-[12px] leading-4 text-soft hover:bg-hover hover:text-ink">
-            {showAbsent ? "Hide" : "Show"} {plural(absent.length, "agent")} not on this machine
+            {showAbsent
+              ? t("Hide {agents} not on this machine", { agents: plural(absent.length, "agent") })
+              : t("Show {agents} not on this machine", { agents: plural(absent.length, "agent") })}
           </button>
         )}
       </div>
       <p className="mt-2 text-[12px] leading-[17px] text-soft">
-        <b className="font-medium text-ink">Unassign</b> stops tracking. <b className="font-medium text-ink">Exclude</b> also saves a reason. Both leave files in place.
+        {rich("{unassign} stops tracking. {exclude} also saves a reason. Both leave files in place.", {
+          unassign: <b className="font-medium text-ink">{t("Unassign")}</b>,
+          exclude: <b className="font-medium text-ink">{t("Exclude")}</b>,
+        })}
       </p>
     </div>
   );
@@ -861,29 +884,29 @@ function PersonalList(props: {
   const shown = props.files.filter(f => words.every(w => f.file.name.toLowerCase().includes(w)));
   const keyOf = (file: FileInfo["file"]) => file.kind === "skill" ? `skill:${file.name}` : "instructions";
   return (
-    <section aria-label="Import from this Mac" className="card mb-5 overflow-hidden">
+    <section aria-label={t("Import from this Mac")} className="card mb-5 overflow-hidden">
       <header className="flex items-start gap-3 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">Import from this Mac</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Import from this Mac")}</h2>
           <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-            Choose a file to review before saving it in the Library. Files managed by installers or plugins stay with their source.
+            {t("Choose a file to review before saving it in the Library. Files managed by installers or plugins stay with their source.")}
           </p>
         </div>
-        <Tool icon="close" label="Close the import list" onClick={props.close} className="-mt-0.5 -mr-1.5" />
+        <Tool icon="close" label={t("Close the import list")} onClick={props.close} className="-mt-0.5 -mr-1.5" />
       </header>
       {props.files.length > 8 && (
         <div className="px-4 pb-2.5">
           <label className="flex h-8 items-center gap-2 rounded-control bg-field px-2.5 text-soft focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
             <Icon name="search" className="size-3.5 shrink-0" />
-            <input type="search" aria-label="Filter by name" placeholder={`Filter ${number(props.files.length)} files by name`} value={text} autoFocus
+            <input type="search" aria-label={t("Filter by name")} placeholder={t("Filter {count} files by name", { count: number(props.files.length) })} value={text} autoFocus
               onChange={e => setText(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-hidden placeholder:text-soft" />
           </label>
         </div>
       )}
       {props.files.length === 0 ? (
-        <p className="px-4 py-3 text-[13px] text-soft">No skill or instruction file of yours can be imported.</p>
+        <p className="px-4 py-3 text-[13px] text-soft">{t("No skill or instruction file of yours can be imported.")}</p>
       ) : shown.length === 0 ? (
-        <p className="px-4 py-3 text-[13px] text-soft">No file matches.</p>
+        <p className="px-4 py-3 text-[13px] text-soft">{t("No file matches.")}</p>
       ) : (
         <ul className="max-h-72 divide-y divide-rule overflow-y-auto border-t border-rule">
           {shown.map(({ file, digest }) => (
@@ -896,8 +919,8 @@ function PersonalList(props: {
               >
                 <Icon name={file.kind === "skill" ? "sparkles" : "instructions"} className="size-4 text-soft" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px] font-medium">{file.name}</span>
-                {kept.has(keyOf(file)) && <Badge tone="accent">In the Library</Badge>}
-                <Badge tone="neutral">{file.kind === "skill" ? "Skill" : "Instructions"}</Badge>
+                {kept.has(keyOf(file)) && <Badge tone="accent">{t("In the Library")}</Badge>}
+                <Badge tone="neutral">{file.kind === "skill" ? t("Skill") : t("Instructions")}</Badge>
                 <Icon name="next" className="size-3.5 shrink-0 text-soft" />
               </button>
             </li>

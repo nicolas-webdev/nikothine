@@ -3,30 +3,31 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { remember, unexplained, type Tracked } from "./activity-receipts";
 import { desktop, useMachine } from "./api";
 import type { Data } from "./app";
+import { backendText, t } from "./i18n";
 import { differences } from "./insights";
 import { address } from "./machines";
 import type { Destination, Instructions, Receipt, Scan } from "./types";
-import { AGENT, plural, short } from "./words";
+import { AGENT, number, short } from "./words";
 import { storage } from "./storage";
 
 type Outcome = "completed" | "failed" | "skipped";
 type FileTimes = Record<string, string | null>;
 // Only these fixed categories are kept. The error text itself never is.
 const FAILURES = {
-  protected: "A file is protected",
-  stale: "Files changed after the review",
-  undo: "Undo would overwrite a later change",
-  reverted: "The change did not take effect and was put back",
-  permission: "No permission to read or write a file",
-  signin: "GitHub sign-in needed",
-  github: "GitHub request failed",
-  network: "Connection failed or timed out",
+  protected: t("A file is protected"),
+  stale: t("Files changed after the review"),
+  undo: t("Undo would overwrite a later change"),
+  reverted: t("The change did not take effect and was put back"),
+  permission: t("No permission to read or write a file"),
+  signin: t("GitHub sign-in needed"),
+  github: t("GitHub request failed"),
+  network: t("Connection failed or timed out"),
 };
 export type Failure = keyof typeof FAILURES;
 const SIGNS: [Failure, RegExp][] = [
   ["protected", /is protected/i],
   ["undo", /edited after this change|undo “.*” first|saved original is gone/i],
-  ["stale", /since (the )?preview|changed\. (preview|review)|preview again|review (them|it) again|during the sync|at the same moment|no longer differ|no longer editable/i],
+  ["stale", /since (the )?preview|changed\. (preview|review)|\bp?review (?:them |it )?again|during the sync|at the same moment|no longer differ|no longer editable/i],
   ["reverted", /another setting of|was undone|was restored|nothing was changed/i],
   ["permission", /permission denied|operation not permitted|read-only file system/i],
   ["github", /limit on requests is used up/i],
@@ -58,6 +59,25 @@ export type ActivityRow = EventRow | {
   receipt: Receipt;
   details: string[];
 };
+/** The titles written here and by Snapshots stay as stored. Only their display is translated. */
+export function eventTitle(title: string): string {
+  const found = /^([\d,]+) differences? detected$/.exec(title);
+  if (found) {
+    return found[1] === "1" ? t("{count} difference detected", { count: 1 }) : t("{count} differences detected", { count: found[1]! });
+  }
+  const applied = /^Apply snapshot · (.*)$/s.exec(title);
+  return applied ? t("Apply snapshot · {host}", { host: applied[1] === "This Mac" ? t("This Mac") : applied[1]! }) : backendText(title);
+}
+
+/** The kind and category at the start of a difference. Names and paths stay as they are. */
+export function differenceText(line: string): string {
+  const found = /^(Added|Removed|Changed) · (CLI|Skill|Instructions|MCP|Settings) · /.exec(line);
+  if (!found) return line;
+  const action = found[1] === "Added" ? t("Added · {category}", { category: backendText(found[2]!) })
+    : `${backendText(found[1]!)} · ${backendText(found[2]!)}`;
+  return `${action} · ${line.slice(found[0].length)}`;
+}
+
 const LIMIT = 120;
 const changed = "nikothine-activity";
 export const activityKey = (home: string, destination: Destination | null) =>
@@ -157,7 +177,7 @@ export function trackScan(key: string, home: string, scan: Scan, instructions: I
   if (!previous) return;
   const changes = unexplained(differences(previous, now), home, scan, history, previous, now);
   if (changes.length) {
-    record(key, { at, state: "observed", title: plural(changes.length, "difference") + " detected", details: changes.slice(0, 100) });
+    record(key, { at, state: "observed", title: `${number(changes.length)} ${changes.length === 1 ? "difference" : "differences"} detected`, details: changes.slice(0, 100) });
   }
 }
 

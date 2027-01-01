@@ -1,6 +1,9 @@
+import { composing } from "./keyboard";
+import { t } from "./i18n";
 import { type RefObject, useEffect, useMemo, useState } from "react";
 import { useMachine } from "./api";
 import type { Data } from "./app";
+import { plural } from "./words";
 import { address } from "./machines";
 import { actionable } from "./nav";
 import { IssueMark, Logos } from "./parts";
@@ -33,9 +36,9 @@ export function Toolbar(props: {
       data-tauri-drag-region
       className={`@container relative z-20 flex h-12 shrink-0 items-center gap-0.5 rounded-t-[14px] pr-3 transition-shadow duration-150 ${props.under ? "shadow-[0_1px_0_var(--rule)]" : ""} ${props.show ? "pl-[84px]" : "pl-3"}`}
     >
-      {props.show && <Tool icon="sidebar" label="Show the sidebar (⌘B)" onClick={props.show} />}
-      <Tool icon="back" label="Back" disabled={steps?.canGoBack === false} onClick={() => history.back()} />
-      <Tool icon="next" label="Forward" disabled={steps?.canGoForward === false} onClick={() => history.forward()} />
+      {props.show && <Tool icon="sidebar" label={t("Show the sidebar (⌘B)")} onClick={props.show} />}
+      <Tool icon="back" label={t("Back")} disabled={steps?.canGoBack === false} onClick={() => history.back()} />
+      <Tool icon="next" label={t("Forward")} disabled={steps?.canGoForward === false} onClick={() => history.forward()} />
       <div data-tauri-drag-region aria-hidden={!props.under}
         className={`pointer-events-none ml-2 hidden min-w-0 items-baseline gap-2 transition-[opacity,translate] duration-150 @min-[490px]:flex ${props.under ? "" : "translate-y-1 opacity-0"}`}>
         <span className="shrink-0 text-[14px] font-semibold tracking-[-0.01em]">{props.title}</span>
@@ -45,26 +48,26 @@ export function Toolbar(props: {
       <Search data={props.data} input={props.search} run={(command) => (command === "read" ? props.load() : props.shortcuts())} />
       <Tool
         icon="reload"
-        label={props.busy ? "Reading…" : "Read again (⌘R)"}
+        label={props.busy ? t("Reading…") : t("Read again (⌘R)")}
         disabled={props.busy}
         onClick={props.load}
         iconClassName={props.busy ? "spin-slow" : ""}
       />
-      <Tool icon="keyboard" label="Keyboard shortcuts (?)" onClick={props.shortcuts} className="hidden @min-[470px]:grid" />
-      <Tool icon="inspector" label={props.docked ? "Hide machine inspector" : "Show machine inspector"}
+      <Tool icon="keyboard" label={t("Keyboard shortcuts (?)")} onClick={props.shortcuts} className="hidden @min-[470px]:grid" />
+      <Tool icon="inspector" label={props.docked ? t("Hide machine inspector") : t("Show machine inspector")}
         pressed={props.docked} onClick={props.inspect} className="aria-pressed:bg-added aria-pressed:text-accent" />
     </header>
   );
 }
 
 const GROUP: Record<Hit["kind"], string> = {
-  agent: "Agents",
-  problem: "Problems",
-  skill: "Skills",
-  server: "MCP servers",
-  action: "Actions",
-  screen: "Go to",
-  discover: "Find something new",
+  agent: t("Agents"),
+  problem: t("Problems"),
+  skill: t("Skills"),
+  server: t("MCP servers"),
+  action: t("Actions"),
+  screen: t("Go to"),
+  discover: t("Find something new"),
 };
 
 const keyOf = (hit: Hit) => `${hit.kind}:${hit.href}:${hit.text}`;
@@ -82,6 +85,7 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
 
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
+      if (composing(event)) return;
       if (event.metaKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         input.current?.focus();
@@ -102,7 +106,7 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
   };
   const pressed = (event: React.KeyboardEvent) => {
     // An input method uses these keys too.
-    if (event.nativeEvent.isComposing) return;
+    if (composing(event.nativeEvent)) return;
     if (event.key === "Escape") {
       if (!text && !open) input.current?.blur();
       setText("");
@@ -124,14 +128,14 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
         <input
           ref={input}
           role="combobox"
-          aria-label="Search skills, servers, problems and agents, or type what you want to do"
+          aria-label={t("Search skills, servers, problems and agents, or type what you want to do")}
           aria-autocomplete="list"
           aria-expanded={shown.length > 0}
           aria-controls="hits"
           aria-activedescendant={shown.length > 0 && shown[index] ? `hit-${index}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder={data ? "Search or do something…" : "Reading your agents…"}
+          placeholder={data ? t("Search or do something…") : t("Reading your agents…")}
           value={text}
           disabled={!data}
           onChange={(e) => {
@@ -147,7 +151,7 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
         {text ? (
           <button
             type="button"
-            aria-label="Clear the search"
+            aria-label={t("Clear the search")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => { setText(""); setAt(0); input.current?.focus(); }}
             className="-mr-1 grid size-5 shrink-0 place-items-center rounded-[5px] text-soft hover:bg-hover hover:text-ink"
@@ -159,7 +163,7 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
         )}
       </label>
       <span role="status" className="sr-only">
-        {open && typed ? (hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : "No matches") : ""}
+        {open && typed ? (hits.length ? plural(hits.length, "result") : t("No matches")) : ""}
       </span>
       {shown.length > 0 && (
         <div
@@ -167,7 +171,7 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
           onMouseDown={(e) => e.preventDefault()}
           className="pop-enter absolute top-9 right-0 z-30 flex max-h-[min(460px,calc(100vh-90px))] w-full min-w-[380px] flex-col panel shadow-[var(--popover-shadow)]"
         >
-          <ul id="hits" role="listbox" aria-label={typed ? "Results" : "Actions and screens"} className="min-h-0 space-y-px overflow-y-auto p-1.5">
+          <ul id="hits" role="listbox" aria-label={typed ? t("Results") : t("Actions and screens")} className="min-h-0 space-y-px overflow-y-auto p-1.5">
             {shown.map((hit, i) => (
               <HitRow
                 key={keyOf(hit)}
@@ -181,16 +185,16 @@ function Search({ data, input, run }: { data: Data | null; input: RefObject<HTML
             ))}
           </ul>
           <div className="flex shrink-0 items-center gap-3 border-t border-rule px-3.5 py-2 text-[11px] text-soft">
-            <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
-            <span className="flex items-center gap-1"><Kbd>↵</Kbd> open</span>
-            <span className="ml-auto flex items-center gap-1"><Kbd>esc</Kbd> close</span>
+            <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {t("move")}</span>
+            <span className="flex items-center gap-1"><Kbd>↵</Kbd> {t("open")}</span>
+            <span className="ml-auto flex items-center gap-1"><Kbd>esc</Kbd> {t("close")}</span>
           </div>
         </div>
       )}
       {open && typed && shown.length === 0 && (
         <div className="pop-enter absolute top-9 right-0 z-30 w-full min-w-[290px] panel p-3 shadow-[var(--popover-shadow)]">
-          <p className="text-[13px]">No matches for “{text.trim()}”.</p>
-          <p className="mt-0.5 text-[12px] text-soft">Type one more letter to search Discover as well.</p>
+          <p className="text-[13px]">{t("No matches for “{query}”.", { query: text.trim() })}</p>
+          <p className="mt-0.5 text-[12px] text-soft">{t("Type one more letter to search Discover as well.")}</p>
         </div>
       )}
     </div>

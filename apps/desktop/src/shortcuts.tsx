@@ -1,3 +1,5 @@
+import { composing } from "./keyboard";
+import { rich, t } from "./i18n";
 import { useEffect, useId, useRef } from "react";
 import { SECTIONS, entry, keysOf } from "./nav";
 import { Button, Kbd } from "./ui";
@@ -17,6 +19,7 @@ export function screenKey(event: Pressed, problems = 0): string | null {
 
 /** Listens on the window. A key does nothing while a dialog is open, so that it never leaves a change half made. */
 export function onScreenKey(event: KeyboardEvent, problems = 0) {
+  if (composing(event)) return;
   const where = screenKey(event, problems);
   if (!where || event.defaultPrevented || document.querySelector("dialog[open]")) return;
   event.preventDefault();
@@ -36,22 +39,22 @@ export function useScreenKeys(problems = 0) {
 
 const GROUPS: { title: string; keys: [keys: string, what: string][] }[] = [
   {
-    title: "Find and do",
+    title: t("Find and do"),
     keys: [
-      ["⌘K", "Search, or type what you want to do"],
-      ["⌘R", "Read every agent folder again"],
-      ["⌘B", "Show or hide the sidebar"],
-      ["⌘,", "Open Settings"],
-      ["?", "Show this list"],
-      ["esc", "Close a dialog or clear the search"],
+      ["⌘K", t("Search, or type what you want to do")],
+      ["⌘R", t("Read every agent folder again")],
+      ["⌘B", t("Show or hide the sidebar")],
+      ["⌘,", t("Open Settings")],
+      ["?", t("Show this list")],
+      ["esc", t("Close a dialog or clear the search")],
     ],
   },
   {
-    title: "Go to",
+    title: t("Go to"),
     keys: [
       ...SECTIONS.map((section): [string, string] => [keysOf(section), section.title]),
-      ["⌘[", "Back"],
-      ["⌘]", "Forward"],
+      ["⌘[", t("Back")],
+      ["⌘]", t("Forward")],
     ],
   },
 ];
@@ -71,10 +74,10 @@ export function ShortcutsDialog({ onClose }: { onClose(): void }) {
       <div className="@container min-h-0 overflow-y-auto px-5 pt-5 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id={title} className="text-[17px] leading-6 font-semibold">Keyboard shortcuts</h2>
-            <p className="mt-0.5 text-soft">Everything here works from any screen. In a text field, only the keys with ⌘ work.</p>
+            <h2 id={title} className="text-[17px] leading-6 font-semibold">{t("Keyboard shortcuts")}</h2>
+            <p className="mt-0.5 text-soft">{t("Everything here works from any screen. In a text field, only the keys with ⌘ work.")}</p>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => frame.current?.close()}>Close</Button>
+          <Button variant="ghost" size="sm" onClick={() => frame.current?.close()}>{t("Close")}</Button>
         </div>
         <div className="mt-4 grid gap-x-6 gap-y-5 @min-[440px]:grid-cols-2">
           {GROUPS.map((group) => (
@@ -93,7 +96,7 @@ export function ShortcutsDialog({ onClose }: { onClose(): void }) {
         </div>
       </div>
       <footer className="flex shrink-0 items-center justify-between border-t border-rule px-5 py-3 text-[12px] text-soft">
-        <span>Use <Kbd>esc</Kbd> to close</span>
+        <span>{rich("Use {key} to close", { key: <Kbd>esc</Kbd> })}</span>
         <span>nikothine</span>
       </footer>
     </dialog>

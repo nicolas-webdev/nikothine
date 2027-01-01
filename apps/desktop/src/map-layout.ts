@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { AgentId, Cell, Scan, Skill, SkillCopy } from "./types";
 import { AGENT, BY_HAND, STATE, list, offReason, originOf, plural, order } from "./words";
 import { reasons } from "./summary";
@@ -26,7 +27,7 @@ const NAMED_AGENT = 4;
 const IGNORES_INVOKE_ONLY = new Set<AgentId>(["codex", "antigravity", "fx"]);
 
 function short(source: string): string {
-  return source.split("/").pop()!.replace("Your claude.ai account", "Account");
+  return source.split("/").pop()!.replace(t("Your claude.ai account"), t("Account"));
 }
 
 function entriesOf(skill: Skill) {
@@ -52,11 +53,11 @@ function groupKind(skills: Skill[], band: MapBand): GroupKind {
 function subtitleFor(kind: GroupKind, count: number): string {
   switch (kind) {
     case "bundled":
-      return `Built-in · ${count}`;
+      return t("Built-in · {count}", { count });
     case "plugin":
-      return `Plugin · ${count}`;
+      return t("Plugin · {count}", { count });
     case "account":
-      return `Account · ${count}`;
+      return t("Account · {count}", { count });
     default:
       return plural(count, "skill");
   }
@@ -97,10 +98,10 @@ function buildBand(
   const out: MapGroup[] = [...named];
   if (rest.length > 0) {
     const kind = groupKind(rest, band);
-    const name = band === "shared" ? "Other shared" : kind === "plugin" ? "Plugins" : "Other";
+    const name = band === "shared" ? t("Other shared") : kind === "plugin" ? t("Plugins") : t("Other");
     out.push({
       name,
-      full: band === "shared" ? "All other shared sources" : "All other built-in and plugin sources",
+      full: band === "shared" ? t("All other shared sources") : t("All other built-in and plugin sources"),
       band,
       kind,
       subtitle: subtitleFor(kind, rest.length),
@@ -110,7 +111,7 @@ function buildBand(
   if (byHand.length > 0) {
     const kind = groupKind(byHand, band);
     out.push({
-      name: "By hand",
+      name: t("By hand"),
       full: BY_HAND,
       band,
       kind,
@@ -156,12 +157,18 @@ export function mapCellKind(skill: Skill, cell: Cell, band: MapBand, copies: Map
   return "absent";
 }
 
-/** Plain-English hover explanation that distinguishes real absence from intentional harness boundaries. */
+/** Joins whole sentences the way the language does. */
+function sentences(parts: string[]): string {
+  return parts.length ? parts.reduce((first, next) => t("{first}. {next}", { first, next })) : "";
+}
+
+/** Plain-language hover explanation that distinguishes real absence from intentional harness boundaries. */
 export function explainCell(skill: Skill, cell: Cell, home: string, copies: Map<string, SkillCopy>): string {
   const agent = AGENT[cell.agent];
   if (cell.entries.length > 0) {
-    const why = reasons(cell, home).join(". ").replaceAll("`", "");
-    return `${skill.name} in ${agent}: ${STATE[cell.colour].toLowerCase()}${why ? `. ${why}` : ""}`;
+    const why = sentences(reasons(cell, home)).replaceAll("`", "");
+    const values = { skill: skill.name, agent, state: STATE[cell.colour].toLowerCase(), why };
+    return why ? t("{skill} in {agent}: {state}. {why}", values) : t("{skill} in {agent}: {state}", values);
   }
 
   const band = skillBand(skill);
@@ -170,28 +177,33 @@ export function explainCell(skill: Skill, cell: Cell, home: string, copies: Map<
     const presentAgents = [...new Set(skill.cells.filter((c) => c.entries.length > 0).map((c) => AGENT[c.agent]))];
     const firstCopy = allEntries.map((e) => (e.copy ? copies.get(e.copy) : undefined)).find(Boolean);
     if (allEntries.every((e) => e.scope.kind === "bundled") && presentAgents.length > 0) {
-      return `${skill.name} in ${agent}: not applicable. Built into ${list(presentAgents)} only`;
+      return t("{skill} in {agent}: not applicable. Built into {agents} only", { skill: skill.name, agent, agents: list(presentAgents) });
     }
     if (allEntries.every((e) => e.scope.kind === "plugin")) {
       const from = firstCopy ? originOf(firstCopy).from : null;
-      const where = presentAgents.length > 0 ? ` (${list(presentAgents)})` : "";
-      const source = from ? `from ${from}` : "a plugin";
-      return `${skill.name} in ${agent}: not installed here. Plugin ${source}${where}`;
+      const where = presentAgents.length > 0 ? t(" ({agents})", { agents: list(presentAgents) }) : "";
+      const values = { skill: skill.name, agent, where };
+      return from
+        ? t("{skill} in {agent}: not installed here. Plugin from {source}{where}", { ...values, source: from })
+        : t("{skill} in {agent}: not installed here. Plugin a plugin{where}", values);
     }
     if (allEntries.every((e) => e.scope.kind === "account")) {
-      return `${skill.name} in ${agent}: not applicable. Synced from your claude.ai account only`;
+      return t("{skill} in {agent}: not applicable. Synced from your claude.ai account only", { skill: skill.name, agent });
     }
     if (presentAgents.length > 0) {
-      return `${skill.name} in ${agent}: not applicable. Specific to ${list(presentAgents)}`;
+      return t("{skill} in {agent}: not applicable. Specific to {agents}", { skill: skill.name, agent, agents: list(presentAgents) });
     }
   }
 
   if (isInvokeOnlySkipped(skill, cell, copies)) {
-    return `${skill.name} in ${agent}: skipped by design. Invoke-only skill — ${agent} ignores disable-model-invocation and would start it unasked`;
+    return t("{skill} in {agent}: skipped by design. Invoke-only skill — {agent} ignores disable-model-invocation and would start it unasked", { skill: skill.name, agent });
   }
 
-  const why = cell.entries
-    .flatMap((e) => (e.load.state === "off" ? [offReason(e.load.reason, home)] : []))
-    .join(". ");
-  return `${skill.name} in ${agent}: ${STATE.none.toLowerCase()}. ${why || "It is in no folder this agent reads"}`;
+  const why = sentences(cell.entries.flatMap((e) => (e.load.state === "off" ? [offReason(e.load.reason, home)] : [])));
+  return t("{skill} in {agent}: {state}. {why}", {
+    skill: skill.name,
+    agent,
+    state: STATE.none.toLowerCase(),
+    why: why || t("It is in no folder this agent reads"),
+  });
 }

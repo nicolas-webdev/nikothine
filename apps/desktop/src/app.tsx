@@ -1,3 +1,6 @@
+import { errorMessage } from "./engine-messages";
+import { composing } from "./keyboard";
+import { backendText, t } from "./i18n";
 import { NativeShortcuts } from "./shortcuts-native";
 import { useActivity } from "./activity";
 import { remember, snapshot, type Snapshot } from "./insights";
@@ -29,7 +32,7 @@ import { useIgnored } from "./use-ignored";
 import { useIntent } from "./use-intent";
 import { Button, EmptyState, Icon, Skeleton, Title, Tool } from "./ui";
 import { MovedNotice } from "./moved";
-import { sentence } from "./words";
+import { list, sentence } from "./words";
 import { storage } from "./storage";
 
 /** Each screen is its own file, so that the window opens without waiting for all of them. */
@@ -136,10 +139,10 @@ function useData() {
         failures.push(what);
         return null;
       };
-      const instructions = await api.instructions(null).catch(missed("instruction files"));
+      const instructions = await api.instructions(null).catch(missed(t("instruction files")));
       if (stale()) return;
       const nothing = { fixes: [], history: [] };
-      const repairs = (await api.repairs().catch(missed("repairs"))) ?? nothing;
+      const repairs = (await api.repairs().catch(missed(t("repairs")))) ?? nothing;
       if (stale()) return;
       const readings = instructions && !scan.problems.length
         ? remember(JSON.stringify(["setup-v1", destination && address(destination), home]), snapshot(scan, instructions, Date.now()))
@@ -149,10 +152,10 @@ function useData() {
       setDelta(showDelta && previous.current && findings ? scanChange(previous.current, findings) : "");
       previous.current = findings;
       // Keep a previous usage warning until that part of the new scan finishes.
-      setFailed((old) => [...failures, ...old.filter((item) => item === "use counts")]);
+      setFailed((old) => [...failures, ...old.filter((item) => item === t("use counts"))]);
       setAt(new Date());
       setRead((old) => ({ ...first, usage: old && "usage" in old ? old.usage : null }));
-      const usage = await api.usage().catch(missed("use counts"));
+      const usage = await api.usage().catch(missed(t("use counts")));
       if (stale()) return;
       setFailed(failures);
       setRead({ ...first, usage });
@@ -161,7 +164,7 @@ function useData() {
     } catch (error) {
       if (stale()) return;
       setFailed([]);
-      setRead({ error: String(error) });
+      setRead({ error: errorMessage(error) });
     }
     setBusy(false);
   }, [api]);
@@ -194,7 +197,7 @@ function useData() {
       const readings = scan.problems.length ? null
         : remember(JSON.stringify(["setup-v1", destination && address(destination), home]), snapshot(scan, instructions, Date.now()));
       previous.current = scan.problems.length ? null : skillFindings(scan);
-      setFailed(usage ? [] : ["use counts"]);
+      setFailed(usage ? [] : [t("use counts")]);
       setAt(new Date());
       setRead({ ...next, readings, usage });
     } catch { /* The next read tries again. */ }
@@ -215,7 +218,7 @@ function useChanges(load: (showDelta?: boolean) => Promise<Found | undefined>): 
     setFailure(null);
     setLast(null);
     setFresh(null);
-    const { to, error, undone } = await change().catch((e): Outcome => ({ error: String(e) }));
+    const { to, error, undone } = await change().catch((e): Outcome => ({ error: errorMessage(e) }));
     // The bar at the bottom says what happened, so the note about the last read stays away.
     const now = await load(false);
     if (to) location.hash = link(["repair", to]);
@@ -318,7 +321,7 @@ function WorkspaceWindow() {
 function Disconnected({ reason, target, select }: { reason: string; target: Destination; select: SelectMachine }) {
   const { api } = useMachine();
   useEffect(() => {
-    void api.status({ mark: "unread", count: null, problems: "SSH disconnected", read: address(target) }).catch(() => {});
+    void api.status({ mark: "unread", count: null, problems: t("SSH disconnected"), read: address(target) }).catch(() => {});
   }, [api, target]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -327,25 +330,25 @@ function Disconnected({ reason, target, select }: { reason: string; target: Dest
     try {
       await select(next);
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
       setPending(false);
     }
   };
   return (
     <main className="grid h-full place-items-center p-8">
-      <h1 className="sr-only">Disconnected from {address(target)}</h1>
+      <h1 className="sr-only">{t("Disconnected from {target}", { target: address(target) })}</h1>
       <EmptyState
         art="error"
-        title={`Disconnected from ${address(target)}`}
+        title={t("Disconnected from {target}", { target: address(target) })}
         actions={
           <>
-            <Button main disabled={pending} onClick={() => connect(target)}>{pending ? "Connecting…" : "Reconnect"}</Button>
-            <Button disabled={pending} onClick={() => connect(null)}>Return to this Mac</Button>
+            <Button main disabled={pending} onClick={() => connect(target)}>{pending ? t("Connecting…") : t("Reconnect")}</Button>
+            <Button disabled={pending} onClick={() => connect(null)}>{t("Return to this Mac")}</Button>
           </>
         }
       >
-        {reason}
-        {error && <p role="alert" className="mt-2 text-blocked">{error}</p>}
+        {backendText(reason)}
+        {error && <p role="alert" className="mt-2 text-blocked">{backendText(error)}</p>}
       </EmptyState>
     </main>
   );
@@ -419,6 +422,7 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
   }, [screen, name, route.path[2], pageTitle]);
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
+      if (composing(event)) return;
       const typing = event.target instanceof Element && !!event.target.closest("input, textarea, select, [contenteditable='true']");
       if (event.metaKey && event.key.toLowerCase() === "r") {
         event.preventDefault();
@@ -460,14 +464,14 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
           <SectionTabs data={data} path={path} />
           {ignoredFailed && found && (
             <p role="alert" className="px-6 pt-1 pb-2 text-limited">
-              Could not update ignored problems on this machine.{" "}
-              <button className="text-accent underline-offset-2 hover:underline" onClick={readIgnored}>Read again</button>
+              {t("Could not update ignored problems on this machine.")}{" "}
+              <button className="text-accent underline-offset-2 hover:underline" onClick={readIgnored}>{t("Read again")}</button>
             </p>
           )}
           {["", "agents", "skills", "mcp", "instructions"].includes(screen) && <MovedNotice moved={found?.scan.moved} className="px-8 pt-1 pb-2" />}
           {failed.length > 0 && (
             <p role="status" className="px-6 pt-1 pb-2 text-limited">
-              Could not read the {failed.join(" and ")}.
+              {t("Could not read the {items}.", { items: list(failed) })}
             </p>
           )}
           <main ref={main} onScroll={(event) => event.target === event.currentTarget && setUnder(event.currentTarget.scrollTop > 40)}
@@ -493,10 +497,10 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
                   <Title>{pageTitle}</Title>
                   <EmptyState
                     art="error"
-                    title="Your agents could not be read"
-                    actions={<Button main icon="reload" onClick={() => void load()}>Try again</Button>}
+                    title={t("Your agents could not be read")}
+                    actions={<Button main icon="reload" onClick={() => void load()}>{t("Try again")}</Button>}
                   >
-                    The scan stopped before it could read {destination ? address(destination) : "this Mac"}. {sentence(read.error.replace(/\.$/, ""))}.
+                    {t("The scan stopped before it could read {target}. {reason}", { target: destination ? address(destination) : t("this Mac"), reason: sentence(backendText(read.error)) })}
                   </EmptyState>
                 </>
               )}
@@ -507,11 +511,10 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
                   <Title>{pageTitle}</Title>
                   <EmptyState
                     art="machine"
-                    title="No coding agent found"
-                    actions={<Button main icon="reload" onClick={() => void load()}>Look again</Button>}
+                    title={t("No coding agent found")}
+                    actions={<Button main icon="reload" onClick={() => void load()}>{t("Look again")}</Button>}
                   >
-                    nikothine looks for Claude Code, Codex, Grok Build, OpenCode, Antigravity and fx. Install one and start it
-                    once, then look again.
+                    {t("nikothine looks for Claude Code, Codex, Grok Build, OpenCode, Antigravity and fx. Install one and start it once, then look again.")}
                   </EmptyState>
                 </>
               )}
@@ -525,7 +528,7 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
             <div role="status" className="flex shrink-0 items-center gap-2 border-t border-rule px-8 py-1.5 text-[12px] leading-4 text-soft">
               <Icon name="info" className="size-3.5 shrink-0" />
               <span className="min-w-0 flex-1">{delta}</span>
-              <button type="button" aria-label="Dismiss read status" onClick={clearDelta} className="rounded-[5px] p-1 text-soft transition-colors hover:bg-hover hover:text-ink">
+              <button type="button" aria-label={t("Dismiss read status")} onClick={clearDelta} className="rounded-[5px] p-1 text-soft transition-colors hover:bg-hover hover:text-ink">
                 <Icon name="close" className="size-3" />
               </button>
             </div>
@@ -539,6 +542,10 @@ function Window({ select, monitor }: { select: SelectMachine; monitor: ReturnTyp
       </div>
     </div>
   );
+}
+
+function withPeriod(text: string) {
+  return /[.!?。！？]$/.test(text) ? text : t("{text}.", { text });
 }
 
 /** Says what happened to a skill, with the way back. */
@@ -557,19 +564,19 @@ function LastChange({ changes }: { changes: Changes }) {
       <p className="min-w-0 flex-1 text-[12px] leading-4">
         {last ? (
           <>
-            <b className="block text-[13px] font-semibold">{last.title}</b>
-            <span className="text-soft">Agents that are open now notice it in their next session.</span>
+            <b className="block text-[13px] font-semibold">{backendText(last.title)}</b>
+            <span className="text-soft">{t("Agents that are open now notice it in their next session.")}</span>
           </>
         ) : (
-          <span className="text-blocked">Nothing was changed: {error}{/[.!?]$/.test(error ?? "") ? "" : "."}</span>
+          <span className="text-blocked">{t("Nothing was changed: {error}", { error: withPeriod(backendText(error ?? "")) })}</span>
         )}
       </p>
       {last && (
         <Button size="sm" disabled={busy} onClick={() => changes.undo(last)}>
-          Undo
+          {t("Undo")}
         </Button>
       )}
-      <Tool icon="close" label="Dismiss" onClick={changes.forget} />
+      <Tool icon="close" label={t("Dismiss")} onClick={changes.forget} />
     </div>
   );
 }

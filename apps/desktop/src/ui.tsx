@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ReactNode } from "react";
 import { StateArt, type ArtName } from "./art";
 import type { Cell, Colour } from "./types";
@@ -155,7 +156,7 @@ export function Title({ children, count, about, aside }: {
         </h1>
         {about && <p className="mt-1 max-w-[64ch] text-[14px] leading-5 text-pretty text-soft">{about}</p>}
       </div>
-      {aside && <div className="flex shrink-0 flex-wrap items-center gap-2">{aside}</div>}
+      {aside && <div className="flex max-w-full flex-wrap items-center gap-2">{aside}</div>}
     </header>
   );
 }
@@ -344,7 +345,7 @@ export function reveal(id: string) {
 
 export function Skeleton({ lines = 8 }: { lines?: number }) {
   return (
-    <div role="status" aria-label="Reading the folders of your agents" className="mx-auto max-w-[920px]">
+    <div role="status" aria-label={t("Reading the folders of your agents")} className="mx-auto max-w-[920px]">
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="flex h-[60px] items-center gap-3.5 border-b border-rule last:border-b-0">
           <div className="skeleton-line size-9 rounded-[10px]" />

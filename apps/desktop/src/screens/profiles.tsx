@@ -1,3 +1,4 @@
+import { errorMessage } from "../engine-messages";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useMachine } from "../api";
 import { Editor } from "./profile-editor";
@@ -30,6 +31,7 @@ import {
 import { AGENT, STATE, number, plural, sentence } from "../words";
 
 import { ProfileFilter } from "./profile-preview";
+import { backendText, rich, t } from "../i18n";
 
 const COLUMN = "mx-auto w-full max-w-[920px]";
 
@@ -50,7 +52,7 @@ export function Profiles(props: Data & { route: Route }) {
       setRead(profiles);
       setFailure(null);
     } catch (e) {
-      if (request === generation.current) setFailure(String(e));
+      if (request === generation.current) setFailure(errorMessage(e));
     }
   };
   // A sync can bring profiles without a new scan. Keep an open editor if its source disappears.
@@ -78,11 +80,11 @@ export function Profiles(props: Data & { route: Route }) {
   };
 
   const warning = failure && (
-    <Notice className="mb-4" title="Your profiles could not be read" action={<Button onClick={load}>Try again</Button>}>
-      {sentence(failure)}.
+    <Notice className="mb-4" title={t("Your profiles could not be read")} action={<Button onClick={load}>{t("Try again")}</Button>}>
+      {t("{error}.", { error: sentence(backendText(failure)) })}
     </Notice>
   );
-  if (read === null) return <><Title>Profiles</Title>{warning || <Skeleton lines={5} />}</>;
+  if (read === null) return <><Title>{t("Profiles")}</Title>{warning || <Skeleton lines={5} />}</>;
   const source = profile ?? (editing && original.current?.id === id ? original.current : undefined);
   const draft = draftFor(route, source);
   if (draft) {
@@ -105,10 +107,10 @@ export function Profiles(props: Data & { route: Route }) {
         <div className={COLUMN}>
           <EmptyState
             art="search"
-            title="This profile is gone"
-            actions={<Go to={["profiles"]}>Show all profiles</Go>}
+            title={t("This profile is gone")}
+            actions={<Go to={["profiles"]}>{t("Show all profiles")}</Go>}
           >
-            It was deleted, or it is on another machine.
+            {t("It was deleted, or it is on another machine.")}
           </EmptyState>
         </div>
       ) : (
@@ -137,18 +139,18 @@ function Deleted({ profile, profiles, dismiss, restored }: {
       await restored();
       dismiss();
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
       setBusy(false);
     }
   };
   return (
     <div role="status" className={COLUMN + " mb-4 flex items-center gap-2 panel py-2 pr-2 pl-4"}>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        Deleted <b>{profile.name}</b>. {taken && "Another profile already uses this name or ID."}
-        {error && <span role="alert" className="text-blocked"> Could not restore it. {error}</span>}
+        {rich("Deleted {name}.", { name: <b>{profile.name}</b> })} {taken && t("Another profile already uses this name or ID.")}
+        {error && <span role="alert" className="text-blocked"> {t("Could not restore it. {error}", { error: backendText(error) })}</span>}
       </span>
-      <Button size="sm" disabled={busy || taken} onClick={restore}>{busy ? "Restoring…" : "Undo"}</Button>
-      <Tool icon="close" label="Dismiss deletion" disabled={busy} onClick={dismiss} />
+      <Button size="sm" disabled={busy || taken} onClick={restore}>{busy ? t("Restoring…") : t("Undo")}</Button>
+      <Tool icon="close" label={t("Dismiss deletion")} disabled={busy} onClick={dismiss} />
     </div>
   );
 }
@@ -185,53 +187,55 @@ function All(props: Data & { route: Route; profiles: Profile[]; share(profile?: 
     <div className={COLUMN}>
       <Title
         count={profiles.length ? number(profiles.length) : undefined}
-        about={loaded.size ? `${plural(loaded.size, "skill")} loaded across ${plural(scan.agents.length, "agent")}`
-          : scan.agents.length ? "No skills are loaded on this machine." : "You can organize and share profiles before installing an agent."}
+        about={loaded.size ? t("{skills} loaded across {agents}", { skills: plural(loaded.size, "skill"), agents: plural(scan.agents.length, "agent") })
+          : scan.agents.length ? t("No skills are loaded on this machine.") : t("You can organize and share profiles before installing an agent.")}
         aside={profiles.length > 0 && actions}
       >
-        Profiles
+        {t("Profiles")}
       </Title>
       {imported.length > 0 && <ImportedNotice profiles={imported} dismiss={() => setImported([])} />}
       {profiles.length === 0 ? (
         <EmptyState
           art="door"
-          title="No profiles yet"
+          title={t("No profiles yet")}
           actions={
             <>
               {actions}
-              <Button icon="download" onClick={open}>Import a setup…</Button>
+              <Button icon="download" onClick={open}>{t("Import a setup…")}</Button>
             </>
           }
         >
-          A profile is a named set of skills that you turn on or off together.{" "}
-          {loaded.size ? `Start with the ${plural(loaded.size, "skill")} your agents load now, or choose skills yourself.`
-            : "Choose skills yourself or import a setup that someone shared."}
+          {loaded.size
+            ? t("A profile is a named set of skills that you turn on or off together. Start with the {skills} your agents load now, or choose skills yourself.", { skills: plural(loaded.size, "skill") })
+            : t("A profile is a named set of skills that you turn on or off together. Choose skills yourself or import a setup that someone shared.")}
         </EmptyState>
       ) : (
         <ProfileList share={props.share} profiles={profiles} scan={scan} loaded={loaded} route={props.route} />
       )}
       {scan.servers.length > 0 && (
         <p className="mt-3 text-[13px] text-soft">
-          Profiles switch skills. To switch MCP servers together, open <a className="font-medium text-accent hover:underline" href={link(["mcp", "sets"])}>Server sets</a>.
+          {rich("Profiles switch skills. To switch MCP servers together, open {link}.", {
+            link: <a className="font-medium text-accent hover:underline" href={link(["mcp", "sets"])}>{t("Server sets")}</a>,
+          })}
         </p>
       )}
       {profiles.length > 0 && (
         <section aria-labelledby="share-setup" className="mt-6">
-          <h2 id="share-setup" className="mb-2.5 text-[17px] leading-6 font-semibold tracking-[-0.01em]">Share your setup</h2>
+          <h2 id="share-setup" className="mb-2.5 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Share your setup")}</h2>
           <div className="panel grid @min-[620px]:grid-cols-2">
             <div className="flex flex-col items-start gap-2 px-4 py-3.5">
-              <h3 className="flex items-center gap-2 text-[13px] leading-5 font-medium"><Icon name="share" className="size-4 text-soft" />Share profiles</h3>
+              <h3 className="flex items-center gap-2 text-[13px] leading-5 font-medium"><Icon name="share" className="size-4 text-soft" />{t("Share profiles")}</h3>
               <p className="text-[13px] leading-[18px] text-soft">
-                Choose profiles to share as a file or text. You can include local skill files.
+                {t("Choose profiles to share as a file or text. You can include local skill files.")}
               </p>
-              <Button size="sm" className="mt-auto" onClick={() => props.share()}>Export {profiles.length > 1 ? "profiles" : "profile"}…</Button>
+              <Button size="sm" className="mt-auto" onClick={() => props.share()}>{profiles.length > 1 ? t("Export profiles…") : t("Export profile…")}</Button>
             </div>
             <div className="flex flex-col items-start gap-2 border-t border-rule px-4 py-3.5 @min-[620px]:border-t-0 @min-[620px]:border-l">
-              <h3 className="flex items-center gap-2 text-[13px] leading-5 font-medium"><Icon name="download" className="size-4 text-soft" />Bring in a setup</h3>
+              <h3 className="flex items-center gap-2 text-[13px] leading-5 font-medium"><Icon name="download" className="size-4 text-soft" />{t("Bring in a setup")}</h3>
               <p className="text-[13px] leading-[18px] text-soft">
-                Preview a file or pasted text before importing. Importing leaves your agents unchanged.
+                {t("Preview a file or pasted text before importing. Importing leaves your agents unchanged.")}
               </p>
-              <Button size="sm" className="mt-auto" onClick={open}>Import a setup…</Button>
+              <Button size="sm" className="mt-auto" onClick={open}>{t("Import a setup…")}</Button>
             </div>
           </div>
         </section>
@@ -258,16 +262,16 @@ function One(props: Data & { profile: Profile; share(): void; removed(profile: P
           profile.about ? (
             <span className="block max-w-[70ch] whitespace-pre-line">{profile.about}</span>
           ) : (
-            "Turn these skills on or off in your agents at once, or share the set."
+            t("Turn these skills on or off in your agents at once, or share the set.")
           )
         }
         aside={
           <>
-            <Button onClick={() => setRemoving(true)}>Delete…</Button>
-            <Button icon="share" onClick={props.share}>Share…</Button>
-            <Go to={["profiles", profile.id, "duplicate"]} icon="copy">Duplicate</Go>
+            <Button onClick={() => setRemoving(true)}>{t("Delete…")}</Button>
+            <Button icon="share" onClick={props.share}>{t("Share…")}</Button>
+            <Go to={["profiles", profile.id, "duplicate"]} icon="copy">{t("Duplicate")}</Go>
             <Go to={["profiles", profile.id, "edit"]} icon="edit">
-              Edit
+              {t("Edit")}
             </Go>
           </>
         }
@@ -280,18 +284,18 @@ function One(props: Data & { profile: Profile; share(): void; removed(profile: P
           {scan.agents.length > 0 ? (
             <ProfileAgents scan={scan} profile={profile} busy={changes.busy} ask={setAsked} />
           ) : (
-            <p className="mb-5 text-soft">Install a coding agent to turn these skills on or off.</p>
+            <p className="mb-5 text-soft">{t("Install a coding agent to turn these skills on or off.")}</p>
           )}
-          <Heading aside={<span role="status">{shown.length !== profile.skills.length && `${number(shown.length)} shown`}</span>}>
+          <Heading aside={<span role="status">{shown.length !== profile.skills.length && t("{count} shown", { count: number(shown.length) })}</span>}>
             {plural(profile.skills.length, "skill")}
           </Heading>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <ProfileFilter label="Filter skills" value={text} onChange={setText} />
+            <ProfileFilter label={t("Filter skills")} value={text} onChange={setText} />
             {missing > 0 && (
               <Segmented<"all" | "missing">
-                label="Skill availability"
+                label={t("Skill availability")}
                 value={show}
-                options={{ all: "All", missing: `Missing (${number(missing)})` }}
+                options={{ all: t("All"), missing: t("Missing ({count})", { count: number(missing) }) }}
                 onChange={setShow}
               />
             )}
@@ -300,17 +304,17 @@ function One(props: Data & { profile: Profile; share(): void; removed(profile: P
       )}
       {profile.skills.length === 0 ? (
         <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <p className="min-w-0 flex-1 text-soft">This profile is empty.</p>
+          <p className="min-w-0 flex-1 text-soft">{t("This profile is empty.")}</p>
           <Go to={["profiles", profile.id, "edit"]} icon="plus" size="sm">
-            Add skills
+            {t("Add skills")}
           </Go>
         </div>
       ) : (
-        <ul className="card overflow-hidden" aria-label="Profile skills">
+        <ul className="card overflow-hidden" aria-label={t("Profile skills")}>
           {shown.length === 0 && (
             <li className="flex items-center justify-center gap-2 px-4 py-6 text-soft">
-              No skills match these filters.
-              <Button size="sm" onClick={() => { setText(""); setShow("all"); }}>Clear filters</Button>
+              {t("No skills match these filters.")}
+              <Button size="sm" onClick={() => { setText(""); setShow("all"); }}>{t("Clear filters")}</Button>
             </li>
           )}
           {shown.map((name) => {
@@ -324,7 +328,7 @@ function One(props: Data & { profile: Profile; share(): void; removed(profile: P
                     </a>
                     <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
                       {skill.cells.map((cell) => {
-                        const about = `${AGENT[cell.agent]}: ${STATE[markState(cell)]}`;
+                        const about = t("{agent}: {state}", { agent: AGENT[cell.agent], state: STATE[markState(cell)] });
                         return (
                           <span
                             key={cell.agent}
@@ -342,9 +346,9 @@ function One(props: Data & { profile: Profile; share(): void; removed(profile: P
                 ) : (
                   <>
                     <span title={name} className="min-w-0 flex-1 truncate text-[13px]">{name}</span>
-                    <Badge>Not on this machine</Badge>
+                    <Badge>{t("Not on this machine")}</Badge>
                     <a href={link(["discover", "skills"], { q: name })} className="shrink-0 text-[12px] font-medium text-accent hover:underline">
-                      Find it
+                      {t("Find it")}
                     </a>
                   </>
                 )}
@@ -370,12 +374,12 @@ function RemoveDialog(props: { profile: Profile; removed(profile: Profile): void
     setError(null);
     try {
       if (profileConflict(profile, await api.profiles())) {
-        throw new Error("This profile has changed. Read again before deleting it");
+        throw new Error(t("This profile has changed. Read again before deleting it"));
       }
       await api.removeProfile(profile);
       props.removed(profile);
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
       setBusy(false);
     }
   };
@@ -383,19 +387,19 @@ function RemoveDialog(props: { profile: Profile; removed(profile: Profile): void
     <Dialog
       frame={frame}
       onClose={props.close}
-      title={`Delete the profile ${profile.name}`}
-      note="You can undo the last deletion until you leave Profiles."
+      title={t("Delete the profile {name}", { name: profile.name })}
+      note={t("You can undo the last deletion until you leave Profiles.")}
       destructive
-      confirm="Delete"
+      confirm={t("Delete")}
       onConfirm={busy ? null : remove}
     >
       <div className="mt-0.5 flex items-start gap-2.5 panel px-3.5 py-3">
         <Icon name="info" className="mt-0.5 size-4 shrink-0 text-soft" />
-        <p className="min-w-0">Its skills stay, and stay on or off as they are now.</p>
+        <p className="min-w-0">{t("Its skills stay, and stay on or off as they are now.")}</p>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-blocked">
-          It could not be deleted: {error}.
+          {t("It could not be deleted: {error}.", { error: backendText(error) })}
         </p>
       )}
     </Dialog>

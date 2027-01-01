@@ -20,7 +20,15 @@ package=apps/desktop/package.json
 gateway=apps/gateway/package.json
 site=apps/site/package.json
 tauri=apps/desktop/src-tauri/tauri.conf.json
-changelog=CHANGELOG.md
+# Each translation has its own heading for pending changes. Save and restore all
+# changelogs together, including when the last check fails.
+changelogs=CHANGELOG.md
+for translation in CHANGELOG.*.md; do
+  [ -f "$translation" ] || continue
+  printf '%s\n' "$translation" | grep -Eq '^CHANGELOG\.[a-z]{2,3}(-[a-zA-Z0-9]+)*\.md$' ||
+    fail "unexpected changelog name: $translation"
+  changelogs="$changelogs $translation"
+done
 
 current=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' "$cargo_toml")
 [ -n "$current" ] || fail "no [workspace.package] version in $cargo_toml."
@@ -37,9 +45,9 @@ newer=$(echo "$current $version" | awk '{
 if git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
   fail "tag v$version already exists."
 fi
-[ -f "$changelog" ] || fail "$changelog is missing."
+[ -f CHANGELOG.md ] || fail "CHANGELOG.md is missing."
 
-files="$cargo_toml Cargo.lock $package $gateway $changelog"
+files="$cargo_toml Cargo.lock $package $gateway $changelogs"
 has_tauri=no
 if [ -f "$tauri" ] && grep -q '^  "version":' "$tauri"; then
   has_tauri=yes
@@ -87,14 +95,20 @@ if [ "$has_tauri" = yes ]; then edit "$tauri" "$json"; fi
 if [ "$has_site" = yes ]; then edit "$site" "$json"; fi
 
 heading="## [$version]"
-if ! grep -qF "$heading" "$changelog"; then
-  notes=$(awk '/^## / { inside = ($0 ~ /^## \[Unreleased\]/); next } inside && NF' "$changelog")
-  [ -n "$notes" ] || fail "add notes under '## [Unreleased]' in $changelog."
-  awk -v v="$version" -v day="$(date -u +%Y-%m-%d)" '
-    !done && /^## \[Unreleased\]/ { print; print ""; print "## [" v "] - " day; done = 1; next }
+day=$(date -u +%Y-%m-%d)
+for changelog in $changelogs; do
+  if grep -qF "$heading" "$changelog"; then continue; fi
+  # A single undated, non-numeric heading precedes the dated releases.
+  pending=$(awk '/^## / { print; exit }' "$changelog")
+  printf '%s\n' "$pending" | grep -Eq '^## \[[^0-9].*\]$' ||
+    fail "missing unreleased section in $changelog."
+  notes=$(awk -v h="$pending" '/^## / { inside = ($0 == h); next } inside && NF' "$changelog")
+  [ -n "$notes" ] || fail "add notes under '$pending' in $changelog."
+  awk -v v="$version" -v day="$day" -v h="$pending" '
+    !done && $0 == h { print; print ""; print "## [" v "] - " day; done = 1; next }
     { print }' "$changelog" > "$saved/out"
   cat "$saved/out" > "$changelog"
-fi
+done
 
 scripts/check.sh
 restore=no

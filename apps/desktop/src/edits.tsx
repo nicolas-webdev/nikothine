@@ -1,37 +1,38 @@
 import { useState } from "react";
+import { t } from "./i18n";
 import type { Edit, Side, What } from "./types";
 import { Message, Path } from "./ui";
 import { number, plural, short } from "./words";
 
 const WHAT: Record<What["kind"], string> = {
-  edit: "Edit",
-  new_file: "New file",
-  remove_file: "Remove file",
-  new_link: "Link",
-  new_folder: "New folder",
-  remove_link: "Remove link",
-  swap_for_link: "Replace with link",
-  swap_for_copy: "Replace with copy",
-  remove_folder: "Move to Trash",
-  move_folder: "Move",
+  edit: t("Edit"),
+  new_file: t("New file"),
+  remove_file: t("Remove file"),
+  new_link: t("Link"),
+  new_folder: t("New folder"),
+  remove_link: t("Remove link"),
+  swap_for_link: t("Replace with link"),
+  swap_for_copy: t("Replace with copy"),
+  remove_folder: t("Move to Trash"),
+  move_folder: t("Move"),
 };
 
 function detail(what: What, home: string): string | null {
   switch (what.kind) {
     case "new_link":
-      return `Points to \`${short(what.to, home)}\``;
+      return t("Points to `{path}`", { path: short(what.to, home) });
     case "new_folder":
       return what.from.startsWith("/")
-        ? `Copy of \`${short(what.from, home)}\`, ${plural(what.files, "file")}`
-        : `From ${what.from}, ${plural(what.files, "file")}`;
+        ? t("Copy of `{path}`, {files}", { path: short(what.from, home), files: plural(what.files, "file") })
+        : t("From {source}, {files}", { source: what.from, files: plural(what.files, "file") });
     case "swap_for_link":
-      return `Becomes a link to \`${short(what.to, home)}\`. The folder that is here now goes to the Trash`;
+      return t("Becomes a link to `{path}`. The folder that is here now goes to the Trash", { path: short(what.to, home) });
     case "swap_for_copy":
-      return `Becomes a copy of \`${short(what.from, home)}\`. The folder that is here now goes to the Trash`;
+      return t("Becomes a copy of `{path}`. The folder that is here now goes to the Trash", { path: short(what.from, home) });
     case "remove_link":
-      return "The skill it points to stays";
+      return t("The skill it points to stays");
     case "move_folder":
-      return `Goes to \`${short(what.to, home)}\``;
+      return t("Goes to `{path}`", { path: short(what.to, home) });
     case "remove_folder":
       return plural(what.files, "file");
     default:
@@ -43,8 +44,8 @@ const LINES = 14;
 
 /** A line that stays is shown for its place only, so it never looks like a change. */
 const SIDE: Record<Side, { mark: string; word: string; ground: string; ink: string }> = {
-  first: { mark: "−", word: "Removed: ", ground: "bg-removed", ink: "text-blocked" },
-  second: { mark: "+", word: "Added: ", ground: "bg-added", ink: "text-loaded" },
+  first: { mark: "−", word: t("Removed: "), ground: "bg-removed", ink: "text-blocked" },
+  second: { mark: "+", word: t("Added: "), ground: "bg-added", ink: "text-loaded" },
   both: { mark: "", word: "", ground: "", ink: "" },
 };
 
@@ -89,7 +90,7 @@ export function Change({ edit, home }: { edit: Edit; home: string }) {
           onClick={() => setAll(true)}
           className="w-full border-t border-rule bg-side px-3.5 py-1.5 text-left font-semibold text-accent hover:underline"
         >
-          Show all {number(total)} lines
+          {t("Show all {count} lines", { count: number(total) })}
         </button>
       )}
     </div>

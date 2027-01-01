@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Data } from "./app";
 import { MachineButton, MachineGauges, type Readings } from "./machine";
 import { SECTIONS, type SectionId, actionable, entry, hrefOf, keysOf, locate } from "./nav";
@@ -21,7 +22,7 @@ function problemCount(data: Data | null): Count | null {
 
 function syncCount(data: Data | null): Count | null {
   const count = data?.cloud.waiting ?? 0;
-  return count ? { count, about: `${plural(count, "item")} waiting in GitHub sync`, tone: "limited" } : null;
+  return count ? { count, about: t("{items} waiting in GitHub sync", { items: plural(count, "item") }), tone: "limited" } : null;
 }
 
 function Counted({ of, className = "" }: { of: Count | null | undefined; className?: string }) {
@@ -51,12 +52,12 @@ export function Sidebar(props: {
   const current = locate(path)?.section.id;
   const counts: Partial<Record<SectionId, Count | null>> = { sync: syncCount(data), activity: problemCount(data) };
   return (
-    <nav aria-label="Sidebar" className={`flex shrink-0 flex-col pr-2 pl-2 select-none ${
+    <nav data-sidebar aria-label={t("Sidebar")} className={`flex shrink-0 flex-col pr-2 pl-2 select-none ${
       props.docked ? "w-[clamp(214px,21vw,272px)]" : "w-[clamp(208px,21vw,248px)]"
     }`}>
       <div data-tauri-drag-region className="mt-2 flex h-11 shrink-0 items-center gap-1 pl-20">
-        <Tool icon="sidebar" label="Hide the sidebar (⌘B)" onClick={props.hide} />
-        <Tool icon="search" label="Search (⌘K)" className="ml-auto" disabled={!data} onClick={props.search} />
+        <Tool icon="sidebar" label={t("Hide the sidebar (⌘B)")} onClick={props.hide} />
+        <Tool icon="search" label={t("Search (⌘K)")} className="ml-auto" disabled={!data} onClick={props.search} />
       </div>
       <MachineButton placement="sidebar" open={props.choose} disabled={!!data?.changes.busy}
         host={props.readings.resources?.hostname ?? null} />
@@ -80,18 +81,18 @@ export function Sidebar(props: {
       <div className="shrink-0 py-1 empty:hidden"><UpdateNotice /></div>
       <footer className="flex shrink-0 items-center gap-1 pb-1.5">
         <a
-          title="Settings (⌘,)"
+          title={t("Settings (⌘,)")}
           href={link(["settings"])}
           aria-current={path[0] === "settings" ? "page" : undefined}
           className={`${ROW} min-w-0 flex-1`}
         >
           <Icon name="settings" className="size-[17px]" />
-          Settings
+          {t("Settings")}
         </a>
-        <span className="flex shrink-0 items-center gap-1.5 pr-1 text-[11px] text-soft tabular-nums" role="status" title={props.at ? "The time of the last read" : undefined}>
+        <span className="flex shrink-0 items-center gap-1.5 pr-1 text-[11px] text-soft tabular-nums" role="status" title={props.at ? t("The time of the last read") : undefined}>
           <span aria-hidden className={`size-1.5 rounded-full ${props.busy ? "bg-limited motion-safe:animate-pulse" : "bg-loaded/70"}`} />
-          <span className="sr-only">{props.busy ? "Reading folders" : "Read at "}</span>
-          {props.busy ? "Reading…" : props.at ? time(props.at) : ""}
+          <span className="sr-only">{props.busy ? t("Reading folders") : t("Read at ")}</span>
+          {props.busy ? t("Reading…") : props.at ? time(props.at) : ""}
         </span>
       </footer>
     </nav>
@@ -104,7 +105,7 @@ export function SectionTabs({ data, path }: { data: Data | null; path: string[] 
   if (!at || at.section.tabs.length < 2) return null;
   const counts: Record<string, Count | null> = { repair: problemCount(data), "sync/github": syncCount(data) };
   return (
-    <nav aria-label={`${at.section.title} tabs`} data-section-tabs className="@container shrink-0 border-b border-rule">
+    <nav aria-label={t("{section} tabs", { section: at.section.title })} data-section-tabs className="@container shrink-0 border-b border-rule">
       {/* Scrolls only when a docked inspector leaves less room than the smallest window. */}
       <div className="overflow-x-auto px-6 [scrollbar-width:none] @min-[640px]:px-8 [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto max-w-[920px]">

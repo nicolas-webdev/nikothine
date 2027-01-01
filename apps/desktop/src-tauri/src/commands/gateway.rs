@@ -31,11 +31,14 @@ pub async fn gateway(
     .map_err(|_| "Could not reach the gateway.")?
 }
 
-/// Opens only pages of the configured gateway and of the dashboard it named at pairing.
+/// Only open fixed help pages, the configured gateway and its paired dashboard.
 #[tauri::command]
 pub async fn open_gateway(machines: State<'_, Machines>, session: u32, url: String) -> Answer<()> {
     machines.selected.lock().await.local_only(session)?;
     tokio::task::spawn_blocking(move || {
+        if url == gateway::DOCS_URL {
+            return crate::about::open("gateway");
+        }
         Env::current()
             .and_then(|env| gateway::open_page(&env, &url))
             .map_err(|e| format!("{e:#}"))

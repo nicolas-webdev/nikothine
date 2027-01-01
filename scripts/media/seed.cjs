@@ -6,6 +6,8 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { ROOT } = require("./lib.cjs");
 const SKILLS = require("./skills.cjs");
+const examples = { ja: require("./locales/ja.cjs") }[process.argv[3]];
+const rules = (text) => Object.entries(examples?.rules ?? {}).reduce((s, [key, value]) => s.replace(key, value), text);
 
 const MARK = ".nikothine-demo";
 const CLI = path.resolve(process.env.NIKOTHINE_MEDIA_CLI || path.join(ROOT, "target/release/nikothine"));
@@ -133,7 +135,8 @@ function agents(w, list) {
 const FOLDERS = { shared: ".agents/skills", agents: ".agents/skills", claude: ".claude/skills", codex: ".codex/skills", grok: ".grok/skills", fx: ".fx/skills", opencode: ".config/opencode/skills" };
 
 function place(w, [name, where, , about, steps], i) {
-  const text = skillText(name, about, steps);
+  const sample = examples?.skills[name] ?? [about, steps];
+  const text = skillText(name, ...sample);
   if (where === "drift") {
     w.put(`.claude/skills/${name}/SKILL.md`, text);
     w.put(`.codex/skills/${name}/SKILL.md`, skillText(name, about, [...steps.slice(0, 3), "Call out breaking changes at the top.", steps[3]]));
@@ -256,10 +259,10 @@ function main() {
   w.put(".agents/.skill-lock.json", { version: 3, skills: lock });
 
   // Instructions: one shared file, and an older copy in fx.
-  w.put(".agents/AGENTS.md", RULES);
+  w.put(".agents/AGENTS.md", rules(RULES));
   w.age(".agents/AGENTS.md", 50);
   for (const p of [".claude/CLAUDE.md", ".config/opencode/AGENTS.md"]) w.link(".agents/AGENTS.md", p);
-  w.put(".fx/AGENTS.md", OLD_RULES);
+  w.put(".fx/AGENTS.md", rules(OLD_RULES));
   w.age(".fx/AGENTS.md", 24 * 30);
 
   w.put(".claude/settings.json", { autoUpdatesChannel: "stable", skillOverrides: { "slide-deck": "off" } });
@@ -272,7 +275,10 @@ function main() {
 
   usage(w);
 
-  for (const [name, about, skills] of PROFILES) cli(home, ["profile", "save", "--about", about, name, ...skills]);
+  for (const [name, about, skills] of PROFILES) {
+    const [title, description] = examples?.profiles[name] ?? [name, about];
+    cli(home, ["profile", "save", "--about", description, title, ...skills]);
+  }
 
   // History.
   cli(home, ["fix", "missing-rules-codex", "--apply"]);

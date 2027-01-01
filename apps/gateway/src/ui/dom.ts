@@ -1,3 +1,5 @@
+import { locale, m } from "../i18n";
+
 type Child = Node | string | number | null | undefined | false;
 type Props = Record<string, any>;
 
@@ -95,7 +97,7 @@ export function choice(label: string, sub: string, fn: () => Promise<unknown>, c
 export function dialog(title: string, body: (Child | Child[])[], opts: { submit?: string; onsubmit?: () => Promise<unknown>; wide?: boolean; danger?: boolean; cancel?: string } = {}) {
   const d = h("dialog", { class: opts.wide ? "wide" : "", "aria-label": title }) as HTMLDialogElement;
   const err = h("p", { class: "error", role: "alert", hidden: true });
-  const ok = opts.onsubmit ? (h("button", { type: "submit", class: opts.danger ? "danger" : "primary" }, opts.submit ?? "Save") as HTMLButtonElement) : null;
+  const ok = opts.onsubmit ? (h("button", { type: "submit", class: opts.danger ? "danger" : "primary" }, opts.submit ?? m.common.save) as HTMLButtonElement) : null;
   const form = h("form", {
     onsubmit: async (e: Event) => {
       e.preventDefault();
@@ -117,7 +119,7 @@ export function dialog(title: string, body: (Child | Child[])[], opts: { submit?
         ok.disabled = false;
       }
     },
-  }, h("h3", null, title), ...body, err, h("div", { class: "actions" }, button(opts.cancel ?? (ok ? "Cancel" : "Done"), () => d.close()), ok));
+  }, h("h3", null, title), ...body, err, h("div", { class: "actions" }, button(opts.cancel ?? (ok ? m.common.cancel : m.common.done), () => d.close()), ok));
   d.append(form);
   d.addEventListener("close", () => {
     const t = d.querySelector("#toast");
@@ -132,11 +134,16 @@ export function dialog(title: string, body: (Child | Child[])[], opts: { submit?
 export const confirmDo = (title: string, text: string, submit: string, fn: () => Promise<unknown>) =>
   void dialog(title, [h("p", { class: "muted" }, text)], { submit, onsubmit: fn, danger: true });
 
+/** The browser's own regional format, as long as it is in the language being shown. */
+export function dateLocale() {
+  return globalThis.navigator?.languages?.find((l) => l.toLowerCase().split("-")[0] === locale) ?? locale;
+}
+
 export function ago(t: string) {
   const s = Math.round((Date.now() - Date.parse(t)) / 1000);
-  if (s < 0) return `${Math.ceil(-s / 60)} min left`;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return new Date(t).toLocaleDateString();
+  if (s < 0) return m.time.left(Math.ceil(-s / 60));
+  if (s < 60) return m.time.now;
+  if (s < 3600) return m.time.minutes(Math.floor(s / 60));
+  if (s < 86400) return m.time.hours(Math.floor(s / 3600));
+  return new Date(t).toLocaleDateString(dateLocale());
 }

@@ -1,5 +1,6 @@
 import type { AgentId, GatewayAccess, GatewayAgent, GatewayCommand, GatewayConnection, GatewayConnectorStatus, GatewayPairing, GatewayPoll, GatewaySetup, GatewayStatus } from "./types";
 import { AGENT } from "./words";
+import { t } from "./i18n";
 
 export type GatewayCall = <T>(request: GatewayCommand) => Promise<T>;
 
@@ -52,19 +53,19 @@ export function gatewayAddress(typed: string): string {
 export const hostOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
 export const HEALTH: Record<GatewayConnectorStatus, { text: string; mark: "green" | "amber" | "red" | "gray" }> = {
-  connected: { text: "Connected", mark: "green" },
-  needs_auth: { text: "Needs sign-in", mark: "amber" },
-  error: { text: "Not working", mark: "red" },
-  disabled: { text: "Off", mark: "gray" },
-  unknown: { text: "Unknown", mark: "gray" },
+  connected: { text: t("Connected"), mark: "green" },
+  needs_auth: { text: t("Needs sign-in"), mark: "amber" },
+  error: { text: t("Not working"), mark: "red" },
+  disabled: { text: t("Off"), mark: "gray" },
+  unknown: { text: t("Unknown"), mark: "gray" },
 };
 
 export const SETUP: Record<GatewaySetup, string> = {
-  added: "Added",
-  off: "Turned off in the agent",
-  missing: "Not added",
-  absent: "Not installed",
-  no_access: "No access",
+  added: t("Added"),
+  off: t("Turned off in the agent"),
+  missing: t("Not added"),
+  absent: t("Not installed"),
+  no_access: t("No access"),
 };
 
 export const addable = (connection: GatewayConnection): GatewayAgent[] =>
@@ -82,9 +83,9 @@ export function unlisted(connection: GatewayConnection, installed: AgentId[]): A
 }
 
 export const accessEnded = (agent: AgentId, how: "denied" | "none") =>
-  how === "denied" ? `Access for ${AGENT[agent]} was declined in the dashboard.` : `The request for ${AGENT[agent]} expired. Ask again.`;
+  how === "denied" ? t("Access for {agent} was declined in the dashboard.", { agent: AGENT[agent] }) : t("The request for {agent} expired. Ask again.", { agent: AGENT[agent] });
 
 export const ENDED: Record<"denied" | "expired", string> = {
-  denied: "The connection was declined in the dashboard.",
-  expired: "The code expired. Connect again to get a new one.",
+  denied: t("The connection was declined in the dashboard."),
+  expired: t("The code expired. Connect again to get a new one."),
 };

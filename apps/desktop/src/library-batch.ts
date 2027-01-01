@@ -2,6 +2,7 @@ import type { Api } from "./api";
 import { type assignments, baselineFor, drift, itemKey, itemName, standing } from "./library";
 import type { Delivery, Document, Edition, Hunk, Preview } from "./types";
 import { AGENT } from "./words";
+import { backendText, t } from "./i18n";
 
 export type DiffEntry = { lines: Hunk[]; executable: boolean; removed: boolean };
 export type Diff = Record<string, DiffEntry>;
@@ -11,7 +12,7 @@ export type Plan = { delivery: Delivery; preview: Preview; digest: string; write
 
 export function failure(error: unknown): string {
   const text = typeof error === "string" ? error.trim() : error instanceof Error ? error.message : String(error ?? "").trim();
-  return text || "The library request failed without a message.";
+  return text ? backendText(text) : t("The library request failed without a message.");
 }
 
 /** Keep the exact fetched documents in memory through confirmation. */
@@ -23,10 +24,10 @@ export async function reviewUpdates(api: Api, entries: Edition[]) {
     try {
       const { repo, path } = upstream;
       const document = await api.library<Document>({ op: "fetch", repo, path });
-      if (itemKey(item) !== itemKey(document.item)) throw new Error("Renamed on GitHub. Import as a new source.");
+      if (itemKey(item) !== itemKey(document.item)) throw new Error(t("Renamed on GitHub. Import as a new source."));
       const diff = await api.library<Diff>({ op: "diff", document });
       if (Object.keys(diff).length) reviews.push({ document, previous: digest, diff });
-      else errors.push(`${itemName(item)} already matches the Library.`);
+      else errors.push(t("{name} already matches the Library.", { name: itemName(item) }));
     } catch (error) {
       errors.push(`${itemName(item)} · ${failure(error)}`);
     }
@@ -52,7 +53,7 @@ export async function previewAssignments(api: Api, targets: ReturnType<typeof as
     }
     try {
       const document = docs.get(itemKey(item)) ?? await api.library<Document>({ op: "read", item });
-      if (itemKey(document.item) !== itemKey(item)) throw new Error("Source changed. Reopen the Library.");
+      if (itemKey(document.item) !== itemKey(item)) throw new Error(t("Source changed. Reopen the Library."));
       docs.set(itemKey(item), document);
       const delivery = { document, agent, baseline };
       plans.push({ delivery, preview: await api.previewLibrary(delivery), digest, write: status.write, saved: baselines.baseline });

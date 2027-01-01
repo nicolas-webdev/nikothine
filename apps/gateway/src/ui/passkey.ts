@@ -1,3 +1,5 @@
+import { m } from "../i18n";
+
 export const passkeysWork = () => typeof PublicKeyCredential !== "undefined" && !!navigator.credentials && !/^[\d.]+$|^\[/.test(location.hostname);
 
 const enc = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -7,10 +9,10 @@ const ids = (l: { id: string }[] = []) => l.map((c) => ({ type: "public-key" as 
 function explain(e: unknown, creating: boolean): Error {
   const name = (e as Error).name;
   if (name === "NotAllowedError" || name === "AbortError")
-    return new Error(creating ? "No passkey was added. The request was cancelled or timed out." : "No passkey was used. If you haven't added one yet, sign in another way and add it under Account.");
-  if (name === "InvalidStateError") return new Error("This device already has a passkey for this gateway.");
-  if (name === "SecurityError") return new Error("Passkeys don't work on this address.");
-  return new Error("Your browser couldn't use a passkey. Try another way to sign in.");
+    return new Error(creating ? m.passkey.notAdded : m.passkey.notUsed);
+  if (name === "InvalidStateError") return new Error(m.passkey.exists);
+  if (name === "SecurityError") return new Error(m.passkey.address);
+  return new Error(m.passkey.failed);
 }
 
 export async function createPasskey(o: any) {
@@ -47,5 +49,5 @@ export function deviceName(ua = navigator.userAgent) {
   if (/Mac/.test(ua)) return "Mac";
   if (/Windows/.test(ua)) return "Windows PC";
   if (/Linux/.test(ua)) return "Linux";
-  return "Passkey";
+  return m.passkey.defaultName;
 }

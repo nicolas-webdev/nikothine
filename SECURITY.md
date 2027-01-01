@@ -1,5 +1,7 @@
 # Security policy
 
+English · [日本語](SECURITY.ja.md)
+
 ## Reporting a vulnerability
 
 Please report security problems privately through [GitHub private vulnerability reporting](https://github.com/nicolas-webdev/nikothine/security/advisories/new). Do not open a public issue.

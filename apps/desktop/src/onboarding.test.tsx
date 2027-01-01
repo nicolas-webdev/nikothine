@@ -154,7 +154,7 @@ describe("first-run onboarding:", () => {
     invoke.mockResolvedValueOnce({ ...found, scan: { ...found.scan, agents: [] } });
     await mount();
     expect(host.textContent).toContain("No agents detected.");
-    expect([...host.querySelectorAll("option")].map((o) => o.value)).toEqual(["#/", "#/machines"]);
+    expect([...host.querySelectorAll<HTMLOptionElement>('select[aria-describedby="start-about"] option')].map((o) => o.value)).toEqual(["#/", "#/machines"]);
     await act(async () => { root.unmount(); });
     invoke.mockRejectedValueOnce(new Error("No home folder"));
     await mount();

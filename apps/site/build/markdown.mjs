@@ -3,8 +3,7 @@ import { esc, textOf, slugify, decodeEntities } from "./html.mjs";
 import { rewriteLink, resolveRepoPath, isRepoImage, githubUrl } from "./links.mjs";
 import { site } from "./config.mjs";
 import { deployButton } from "./ui.mjs";
-
-const CALLOUTS = { NOTE: "Note", TIP: "Tip", IMPORTANT: "Important", WARNING: "Warning", CAUTION: "Caution" };
+import en from "./locales/en.mjs";
 
 /** Collects the repo images a markdown file uses, so they can be prepared first. */
 export function findImages(source, from) {
@@ -26,10 +25,11 @@ export function findImages(source, from) {
  * `assets.image(repoPath, {alt, title})` returns HTML for an image or null.
  * `assets.url(repoPath)` returns its public URL or null.
  */
-export function renderMarkdown(source, from, assets = {}, { headingText } = {}) {
+export function renderMarkdown(source, from, assets = {}, { headingText, ui = en.ui } = {}) {
   const opts = { image: assets.url, isDir: assets.isDir };
   const seen = new Map();
   const toc = [];
+  const headings = [];
   let title = "";
   let titleId = "";
   let summary = "";
@@ -54,14 +54,15 @@ export function renderMarkdown(source, from, assets = {}, { headingText } = {}) 
         const id = anchor(text);
         const shown = depth === 2 && headingText?.(raw);
         if (shown) text = inner = esc(shown);
+        headings.push({ id, depth });
         if (depth === 2 || depth === 3) toc.push({ id, text, depth });
         const level = Math.max(depth, 2);
-        return `<h${level} id="${esc(id)}">${inner}<a class="anchor" href="#${esc(id)}" aria-label="Link to ${esc(text)}">#</a></h${level}>\n`;
+        return `<h${level} id="${esc(id)}">${inner}<a class="anchor" href="#${esc(id)}" aria-label="${esc(ui.linkTo(text))}">#</a></h${level}>\n`;
       },
       link({ href, title: t, tokens }) {
         const out = rewriteLink(href, from, opts);
         // Docs use Vercel's badge for GitHub. Here it becomes a local button.
-        if (out === site.deployGateway && tokens.length === 1 && tokens[0].type === "image") return deployButton();
+        if (out === site.deployGateway && tokens.length === 1 && tokens[0].type === "image") return deployButton(ui.deploy);
         const external = /^https?:/.test(out) ? ' rel="noopener"' : "";
         return `<a href="${esc(out)}"${t ? ` title="${esc(t)}"` : ""}${external}>${this.parser.parseInline(tokens)}</a>`;
       },
@@ -84,21 +85,21 @@ export function renderMarkdown(source, from, assets = {}, { headingText } = {}) 
       },
       code({ text, lang }) {
         const language = (lang ?? "").split(/\s/)[0];
-        return `<div class="code"><pre tabindex="0"${language ? ` data-lang="${esc(language)}"` : ""}><code>${esc(text)}</code></pre><button type="button" class="copy" data-copy hidden>Copy</button></div>\n`;
+        return `<div class="code"><pre tabindex="0"${language ? ` data-lang="${esc(language)}"` : ""}><code>${esc(text)}</code></pre><button type="button" class="copy" data-copy hidden>${ui.copy}</button></div>\n`;
       },
       table(token) {
         const cell = (c, tag) =>
           `<${tag}${tag === "th" ? ' scope="col"' : ""}${c.align ? ` class="al-${c.align}"` : ""}>${this.parser.parseInline(c.tokens)}</${tag}>`;
         const head = `<thead><tr>${token.header.map((c) => cell(c, "th")).join("")}</tr></thead>`;
         const body = `<tbody>${token.rows.map((r) => `<tr>${r.map((c) => cell(c, "td")).join("")}</tr>`).join("")}</tbody>`;
-        return `<div class="table" tabindex="0" role="region" aria-label="Table"><table>${head}${body}</table></div>\n`;
+        return `<div class="table" tabindex="0" role="region" aria-label="${ui.table}"><table>${head}${body}</table></div>\n`;
       },
       blockquote({ tokens, text }) {
         const m = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(text);
         if (!m) return `<blockquote>${this.parser.parse(tokens)}</blockquote>\n`;
         const kind = m[1].toUpperCase();
         const body = md.parser(md.lexer(text.slice(m[0].length)));
-        return `<aside class="callout callout-${kind.toLowerCase()}"><p class="callout-title">${CALLOUTS[kind]}</p>${body}</aside>\n`;
+        return `<aside class="callout callout-${kind.toLowerCase()}"><p class="callout-title">${ui.callouts[kind]}</p>${body}</aside>\n`;
       },
       html({ text }) {
         return text
@@ -125,7 +126,7 @@ export function renderMarkdown(source, from, assets = {}, { headingText } = {}) 
     }
   }
   const html = md.parser(tokens);
-  return { title, titleId, summary, summaryHtml, html, toc };
+  return { title, titleId, summary, summaryHtml, html, toc, headings };
 }
 
 /** One search entry per section of a page. */
@@ -133,7 +134,7 @@ export function searchEntries(page) {
   const entries = [{ t: page.title, u: page.path, s: "", x: page.summary }];
   const parts = page.html.split(/(?=<h[23] id=")/);
   for (const part of parts) {
-    const m = /^<h[23] id="([^"]+)">([\s\S]*?)<a class="anchor"[\s\S]*?<\/h[23]>([\s\S]*)$/.exec(part);
+    const m = /^<h[23] id="([^"]+)"[^>]*>([\s\S]*?)<a class="anchor"[\s\S]*?<\/h[23]>([\s\S]*)$/.exec(part);
     if (m) entries.push({ t: page.title, u: `${page.path}#${decodeEntities(m[1])}`, s: textOf(m[2]), x: textOf(m[3]).slice(0, 1200) });
     else entries[0].x = `${entries[0].x} ${textOf(part)}`.trim().slice(0, 1200);
   }

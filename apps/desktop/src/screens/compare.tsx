@@ -1,3 +1,4 @@
+import { errorMessage } from "../engine-messages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktop, peer, useMachine } from "../api";
 import type { Data } from "../app";
@@ -17,14 +18,17 @@ import type { Destination, FileSelection, Inventory, Preview, Receipt } from "..
 import { Logo } from "../parts";
 import { Badge, Button, EmptyState, Icon, Mark, Message, type MarkState, Title } from "../ui";
 import { AGENT, plural, time } from "../words";
+import { backendText, rich, t } from "../i18n";
 
+// `label` identifies a machine, also in links and saved checks. `named` is how the screen reads it.
 const label = (machine: Destination | null) => machine ? address(machine) : "This Mac";
-const groups = { skill: "Skills", instruction: "Instructions", mcp: "MCP servers" };
+const named = (name: string) => name === "This Mac" ? t("This Mac") : name;
+const groups = { skill: t("Skills"), instruction: t("Instructions"), mcp: t("MCP servers") };
 type Pair = { source: Inventory; target: Inventory };
 type Plan = { preview: Preview; apply(): Promise<Receipt> };
 
 const MAP_LEGEND: [MarkState, string][] = [
-  ["green", "Loaded"], ["amber", "Limited"], ["red", "Blocked"], ["gray", "Off"], ["none", "Missing"],
+  ["green", t("Loaded")], ["amber", t("Limited")], ["red", t("Blocked")], ["gray", t("Off")], ["none", t("Missing")],
 ];
 
 const alert =
@@ -93,7 +97,7 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
       e => {
         if (!current) return;
         recordComparison(source, target, null);
-        setError(String(e));
+        setError(errorMessage(e));
       },
     ).finally(() => { if (current) setPending(false); });
     return () => { current = false; };
@@ -115,13 +119,13 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
   const reviewSwitches = () => setReview({
     scan: data.scan, actions: switches,
     peer: {
-      from: source, to: target,
+      from: named(source), to: named(target),
       async verify(chosen) {
         const [left, right] = await Promise.all([other.inventory(), api.inventory()]);
         const current = comparedSwitches(compareMachines(left, right));
         if (left.incomplete || right.incomplete || chosen.some(action => !current.some(row =>
           row.agent === action.agent && row.name === action.name && row.identity === action.expected && row.on === action.enabled)))
-          throw new Error("A server changed on one of the machines. Compare again.");
+          throw new Error(t("A server changed on one of the machines. Compare again."));
       },
     },
   });
@@ -134,90 +138,86 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
       await select(machine, target);
       if (setup) replace(link(["compare"], { from: target, setup: "1" }));
     }
-    catch (e) { setError(String(e)); setPending(false); }
+    catch (e) { setError(errorMessage(e)); setPending(false); }
   };
   const clearFilters = (onlyMissing = false) => { setKind("all"); setSearch(""); setIncludeSame(false); setMissing(onlyMissing); };
   return (
     <div className="mx-auto max-w-[920px]">
       <Title
-        about={setup ? `Copy missing items from ${source} into ${target}. Nothing changes on ${source}.` : "Compare two machines or search inventories across all saved machines over SSH."}
+        about={setup ? t("Copy missing items from {source} into {target}. Nothing changes on {source}.", { source: named(source), target: named(target) }) : t("Compare two machines or search inventories across all saved machines over SSH.")}
         aside={ready ? (
           <Button disabled={busy} icon={map ? "close" : "server"} onClick={() => setMap(!map)}>
-            {map ? "Close search" : "Search all machines"}
+            {map ? t("Close search") : t("Search all machines")}
           </Button>
         ) : undefined}
       >
-        {setup ? "Set up " + target : "Compare machines"}
+        {setup ? t("Set up {machine}", { machine: named(target) }) : t("Compare machines")}
       </Title>
       {!desktop ? (
-        <EmptyState className="mx-auto" art="machine" title="Compare machines in the Mac app"
-          actions={<Button onClick={() => { location.hash = link(["machines"]); }}>Manage machines</Button>}>
-          Comparing reads another machine over SSH, which only the Mac app can do. You need a second machine that
-          accepts your SSH key and has nikothine on it. No password is stored.
+        <EmptyState className="mx-auto" art="machine" title={t("Compare machines in the Mac app")}
+          actions={<Button onClick={() => { location.hash = link(["machines"]); }}>{t("Manage machines")}</Button>}>
+          {t("Comparing reads another machine over SSH, which only the Mac app can do. You need a second machine that accepts your SSH key and has nikothine on it. No password is stored.")}
         </EmptyState>
       ) : !data.comparison ? (
         <EmptyState
           className="mx-auto"
           art="sync"
-          title="This machine needs a newer nikothine"
-          actions={<Button main icon="download" onClick={() => { location.hash = link(["machines"]); }}>Update in Manage machines</Button>}
+          title={t("This machine needs a newer nikothine")}
+          actions={<Button main icon="download" onClick={() => { location.hash = link(["machines"]); }}>{t("Update in Manage machines")}</Button>}
         >
-          The nikothine on {target} is too old to be compared. Update it in Manage machines, then switch to it again.
+          {t("The nikothine on {machine} is too old to be compared. Update it in Manage machines, then switch to it again.", { machine: named(target) })}
         </EmptyState>
       ) : machine === undefined ? (
         <EmptyState
           className="mx-auto"
           art="machine"
-          title="Connect a second machine"
+          title={t("Connect a second machine")}
           actions={
             <>
-              <Button main onClick={choose}>Connect over SSH</Button>
-              <Button onClick={() => { location.hash = link(["machines"]); }}>Manage machines</Button>
+              <Button main onClick={choose}>{t("Connect over SSH")}</Button>
+              <Button onClick={() => { location.hash = link(["machines"]); }}>{t("Manage machines")}</Button>
             </>
           }
         >
-          Compare needs another machine that accepts your SSH key and has nikothine on it. Connect to it once, then
-          come back here to compare it with this Mac. No password is stored.
+          {t("Compare needs another machine that accepts your SSH key and has nikothine on it. Connect to it once, then come back here to compare it with this Mac. No password is stored.")}
         </EmptyState>
       ) : (
         <>
           {map && <Fleet skillsOnly={query.get("map") === "all"} peers={peers} target={target} />}
 
-          <section className="card mb-3 p-3.5 sm:p-4" aria-label="Choose machines to compare">
+          <section className="card mb-3 p-3.5 sm:p-4" aria-label={t("Choose machines to compare")}>
             <div className="flex flex-wrap items-end gap-2.5 sm:gap-3">
               <label className="min-w-[160px] flex-1 basis-44">
-                <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">Copy from</span>
+                <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">{t("Copy from")}</span>
                 <select
                   className="field-control w-full"
                   value={source}
                   disabled={busy}
                   onChange={e => { setSource(e.target.value); setRevision(0); setPair(null); setError(""); }}
                 >
-                  {peers.map(p => <option key={label(p)}>{label(p)}</option>)}
+                  {peers.map(p => <option key={label(p)} value={label(p)}>{named(label(p))}</option>)}
                 </select>
               </label>
-              <Button icon="sort" disabled={busy || data.asks.busy} onClick={swap} title="Swap source and destination">
-                Swap
+              <Button icon="sort" disabled={busy || data.asks.busy} onClick={swap} title={t("Swap source and destination")}>
+                {t("Swap")}
               </Button>
               <div className="min-w-[160px] flex-1 basis-44">
-                <p className="mb-1.5 text-[13px] leading-[18px] font-medium text-soft">Copy into</p>
+                <p className="mb-1.5 text-[13px] leading-[18px] font-medium text-soft">{t("Copy into")}</p>
                 <p className="flex min-h-8 items-center gap-2 rounded-control border border-edge bg-field px-2.5 py-1 text-[13px] [overflow-wrap:anywhere]">
                   <Icon name={destination ? "server" : "laptop"} className="size-3.5 shrink-0 text-soft" />
-                  <span className="min-w-0">{target}</span>
+                  <span className="min-w-0">{named(target)}</span>
                 </p>
               </div>
               <Button main className="ml-auto" disabled={busy} onClick={() => setRevision(n => n + 1)}>
-                {pending ? "Reading…" : pair ? "Compare again" : "Compare"}
+                {pending ? t("Reading…") : pair ? t("Compare again") : t("Compare")}
               </Button>
             </div>
           </section>
 
-          {error && <div className="mb-3"><Alert>{error}</Alert></div>}
+          {error && <div className="mb-3"><Alert>{backendText(error)}</Alert></div>}
           {!pair && !pending && (
             <p className="max-w-[72ch] text-[13px] leading-[18px] text-soft">
-              Choose the machine to copy from, then press Compare. Compare reads only names, fingerprints and which agents
-              load each item; nothing changes. Files are read only when you preview a copy. Keys and MCP commands stay on
-              their machine.
+              {t("Choose the machine to copy from, then press Compare. Compare reads only names, fingerprints and which agents load each item; nothing changes. Files are read only when you preview a copy. Keys and MCP commands stay on their machine.")}
             </p>
           )}
 
@@ -229,12 +229,12 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
               )}
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <select
-                  aria-label="Item type"
+                  aria-label={t("Item type")}
                   className="field-control w-auto shrink-0"
                   value={kind}
                   onChange={e => setKind(e.target.value)}
                 >
-                  <option value="all">{missing ? "Missing items" : "All items"} ({differing.length})</option>
+                  <option value="all">{missing ? t("Missing items") : t("All items")} ({differing.length})</option>
                   {Object.entries(groups).map(([k, v]) => (
                     <option key={k} value={k}>{v} ({differing.filter(r => r.kind === k).length})</option>
                   ))}
@@ -244,8 +244,8 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
                   <input
                     className="field-control w-full pl-8"
                     type="search"
-                    aria-label="Filter comparison"
-                    placeholder="Filter by name…"
+                    aria-label={t("Filter comparison")}
+                    placeholder={t("Filter by name…")}
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                   />
@@ -255,19 +255,19 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
                     setIncludeSame(e.target.checked);
                     localStorage.setItem("compare-same", e.target.checked ? "yes" : "no");
                   }} />
-                  Show matches
+                  {t("Show matches")}
                 </label>}
               </div>
               {(switches.length > 0 || groupedCopy) && (
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   {groupedCopy && (
                     <Button main icon="copy" disabled={busy || !!incomplete} onClick={() => setConsolidate(true)}>
-                      Choose {plural(additions.length, "missing item")}…
+                      {t("Choose {items}…", { items: plural(additions.length, "missing item") })}
                     </Button>
                   )}
                   {switches.length > 0 && (
                     <Button main={!groupedCopy} icon="sync" disabled={busy || !!incomplete} onClick={reviewSwitches}>
-                      Review {plural(switches.length, "MCP switch", "MCP switches")}…
+                      {t("Review {switches}…", { switches: plural(switches.length, "MCP switch", "MCP switches") })}
                     </Button>
                   )}
                 </div>
@@ -275,37 +275,39 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
 
               {additions.length > 0 && !groupedCopy && (
                 <p className="mb-3 text-[13px] text-soft">
-                  Copy one item at a time or <a href={link(["machines"])} className="text-accent hover:underline">update {data.batchChanges ? source : target}</a> to copy several with one undo.
+                  {rich("Copy one item at a time or {update} to copy several with one undo.", {
+                    update: <a href={link(["machines"])} className="text-accent hover:underline">{t("update {machine}", { machine: named(data.batchChanges ? source : target) })}</a>,
+                  })}
                 </p>
               )}
               {incomplete && (
                 <div role="alert" className="mb-3 flex items-start gap-2 rounded-[10px] bg-limited/10 px-3 py-2.5 text-[12px] leading-4 text-limited">
                   <Icon name="warning" className="mt-px size-4 shrink-0" />
-                  <span>Some settings could not be read. Missing entries are uncertain. Fix the settings and compare again before copying.</span>
+                  <span>{t("Some settings could not be read. Missing entries are uncertain. Fix the settings and compare again before copying.")}</span>
                 </div>
               )}
               {rows.length > 0 && (
                 <p role="status" className="mb-2 text-[12px] leading-4 text-soft tabular-nums">
-                  {incomplete ? "Comparison incomplete" : `${plural(shown.length, "item")} shown · ${sameCount} matching`}
-                  {at && ` · Compared at ${time(at)}`}
+                  {incomplete ? t("Comparison incomplete") : t("{items} shown · {count} matching", { items: plural(shown.length, "item"), count: sameCount })}
+                  {at && t(" · Compared at {time}", { time: time(at) })}
                 </p>
               )}
 
               {!shown.length ? (
                 <EmptyState
                   art={rows.length ? "search" : "machine"}
-                  title={missing && !absent.length && !incomplete ? "No missing items" : "Nothing to show"}
-                  actions={rows.length && (!missing || absent.length > 0) ? <Button onClick={() => clearFilters()}>Clear filters</Button> : undefined}
+                  title={missing && !absent.length && !incomplete ? t("No missing items") : t("Nothing to show")}
+                  actions={rows.length && (!missing || absent.length > 0) ? <Button onClick={() => clearFilters()}>{t("Clear filters")}</Button> : undefined}
                 >
-                  {missing && !absent.length && !incomplete ? "Review differences to check versions, switches and any items that could not be verified." : rows.length ? "No items match these filters." : "Neither machine reported any items."}
+                  {missing && !absent.length && !incomplete ? t("Review differences to check versions, switches and any items that could not be verified.") : rows.length ? t("No items match these filters.") : t("Neither machine reported any items.")}
                 </EmptyState>
               ) : (
                 <>
                   <div className="card overflow-hidden">
                     <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-x-3 px-4 py-2 text-[12px] leading-4 font-medium text-soft sm:gap-x-4 [overflow-wrap:anywhere]">
-                      <span>Item</span><span>{source}</span><span>{target}</span>
+                      <span>{t("Item")}</span><span>{named(source)}</span><span>{named(target)}</span>
                     </div>
-                    <ul aria-label="Machine differences">
+                    <ul aria-label={t("Machine differences")}>
                       {shown.map(row => (
                         <ComparisonRow
                           key={JSON.stringify([row.kind, row.name])}
@@ -320,8 +322,7 @@ function Comparison({ data, choose, select, from, query }: CompareProps & { quer
                     </ul>
                   </div>
                   <p className="mt-3 max-w-[84ch] text-[13px] leading-[18px] text-soft">
-                    MCP matches compare targets and switches. Credentials and sign-in status are excluded. Managed skills
-                    compare SKILL.md only. Swap changes the selected machine.
+                    {t("MCP matches compare targets and switches. Credentials and sign-in status are excluded. Managed skills compare SKILL.md only. Swap changes the selected machine.")}
                   </p>
                 </>
               )}
@@ -349,24 +350,26 @@ function SetupReview({ scan, rows, absent, source, target, missing, toggle }: {
       place.agent === row.agent && (server.remote || server.needs.length || place.login || place.connection_test)));
   });
   return (
-    <section className="panel mb-4 px-4 py-3 text-[13px] [overflow-wrap:anywhere]" aria-label="Setup checklist">
+    <section className="panel mb-4 px-4 py-3 text-[13px] [overflow-wrap:anywhere]" aria-label={t("Setup checklist")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{plural(absent.length, "item")} missing on {target}</h2>
-        <Button size="sm" onClick={toggle}>{missing ? "See all differences" : "Show missing only"}</Button>
+        <h2 className="font-semibold">{t("{items} missing on {machine}", { items: plural(absent.length, "item"), machine: named(target) })}</h2>
+        <Button size="sm" onClick={toggle}>{missing ? t("See all differences") : t("Show missing only")}</Button>
       </div>
       <p className="mt-1 text-soft">
-        {plural(files, "file or folder", "files or folders")} to preview · {plural(publicServers, "public MCP server")} to add · {manual} to set up manually
+        {t("{files} to preview · {servers} to add · {manual} to set up manually", {
+          files: plural(files, "file or folder", "files or folders"), servers: plural(publicServers, "public MCP server"), manual,
+        })}
       </p>
       <details className="mt-3 border-t border-rule pt-2" open={signIns.length > 0 && signIns.length <= 5}>
-        <summary className="cursor-pointer font-medium">Check sign-ins on {target} · {plural(signIns.length, "MCP server")}</summary>
-        <p className="mt-1 text-soft">Keys and sessions stay on {source}. Sign in to your agents locally. A registration alone cannot confirm access.</p>
+        <summary className="cursor-pointer font-medium">{t("Check sign-ins on {machine} · {servers}", { machine: named(target), servers: plural(signIns.length, "MCP server") })}</summary>
+        <p className="mt-1 text-soft">{t("Keys and sessions stay on {machine}. Sign in to your agents locally. A registration alone cannot confirm access.", { machine: named(source) })}</p>
         {signIns.length > 0 && <ul className="mt-2 space-y-1">
           {signIns.map(row => (
             <li key={row.name} className="flex flex-wrap justify-between gap-x-3">
               <span>{row.name}</span>
               {row.state === "Source only" ?
-                <span className="text-soft">{row.match ? "Add below, then check access" : "Register in the agent and check credentials"}</span> :
-                <a className="text-accent hover:underline" href={link(["mcp", row.agent!], { q: row.serviceName })}>Review access</a>}
+                <span className="text-soft">{row.match ? t("Add below, then check access") : t("Register in the agent and check credentials")}</span> :
+                <a className="text-accent hover:underline" href={link(["mcp", row.agent!], { q: row.serviceName })}>{t("Review access")}</a>}
             </li>
           ))}
         </ul>}
@@ -383,17 +386,42 @@ function stateTone(state: string): "loaded" | "limited" | "neutral" {
 
 /** The comparison says "source" and "destination". People know their machines by name. */
 function stateWords(state: string, source: string, target: string): string {
-  return state === "Source only" ? `Only on ${source}` : state === "Destination only" ? `Only on ${target}` : state;
+  if (state === "Source only") return t("Only on {machine}", { machine: named(source) });
+  if (state === "Destination only") return t("Only on {machine}", { machine: named(target) });
+  return STATES[state] ?? state;
 }
 
+const STATES: Record<string, string> = {
+  "Same": t("Same"),
+  "Unknown": t("Unknown"),
+  "Ambiguous": t("Ambiguous"),
+  "Partial match": t("Partial match"),
+  "Different content": t("Different content"),
+  "Different agents": t("Different agents"),
+  "Different sources": t("Different sources"),
+  "Different target": t("Different target"),
+  "Different switches": t("Different switches"),
+};
+
 function matchWords(match: Match, target: string): string {
-  if (match.kind === "switch" || match.kind === "server") return `${match.on ? "Enable" : "Disable"} on ${target}…`;
-  return `${match.kind === "register" ? "Add" : "Copy"} to ${target}…`;
+  const machine = { machine: named(target) };
+  if (match.kind === "switch" || match.kind === "server") return match.on ? t("Enable on {machine}…", machine) : t("Disable on {machine}…", machine);
+  return match.kind === "register" ? t("Add to {machine}…", machine) : t("Copy to {machine}…", machine);
 }
+
+/** What a cell says where it is not a list of agents. */
+const VALUES: Record<string, string> = {
+  "Missing": t("Missing"),
+  "Unknown": t("Unknown"),
+  "Not loaded": t("Not loaded"),
+  "On": t("On"),
+  "Off": t("Off"),
+  "Multiple registrations": t("Multiple registrations"),
+};
 
 function Value({ text }: { text: string }) {
   const quiet = text === "Missing" || text === "Unknown" || text === "Not loaded";
-  return <span className={`min-w-0 ${quiet ? "text-soft" : ""}`}>{text}</span>;
+  return <span className={`min-w-0 ${quiet ? "text-soft" : ""}`}>{VALUES[text] ?? text}</span>;
 }
 
 function ComparisonRow({ row, source, target, disabled, preview, swap }: { row: Row; source: string; target: string; swap(): void; disabled: boolean; preview(match: Match): void }) {
@@ -421,13 +449,13 @@ function ComparisonRow({ row, source, target, disabled, preview, swap }: { row: 
         {reason && <span className="min-w-0 flex-1 text-[12px] leading-4 text-soft">{reason}</span>}
         {actions && (
           <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {inverse && <Button size="sm" variant="ghost" disabled={disabled} onClick={swap}>Copy the other way…</Button>}
+            {inverse && <Button size="sm" variant="ghost" disabled={disabled} onClick={swap}>{t("Copy the other way…")}</Button>}
             {match && <Button size="sm" disabled={disabled} onClick={() => preview(match)}>{matchWords(match, target)}</Button>}
             {serverLink && row.agent && (
-              <a className="text-accent hover:underline" href={link(["mcp", row.agent])}>Manage in {AGENT[row.agent]}</a>
+              <a className="text-accent hover:underline" href={link(["mcp", row.agent])}>{t("Manage in {agent}", { agent: AGENT[row.agent] })}</a>
             )}
-            {instructionLink && <a className="text-accent hover:underline" href={link(["instructions"])}>Read instructions</a>}
-            {skillLink && <a className="text-accent hover:underline" href={link(["skills", name])}>View skill</a>}
+            {instructionLink && <a className="text-accent hover:underline" href={link(["instructions"])}>{t("Read instructions")}</a>}
+            {skillLink && <a className="text-accent hover:underline" href={link(["skills", name])}>{t("View skill")}</a>}
           </div>
         )}
       </div>
@@ -447,7 +475,7 @@ function Review({ data, match, other, source, target, close }: {
     async function prepare(): Promise<Plan> {
       if (match.kind === "file") {
         const { file, digest } = match.source;
-        if (!digest) throw new Error("Compare again.");
+        if (!digest) throw new Error(t("Compare again."));
         const read = () => other.share(file, digest);
         const text = await read();
         if (!current) throw new Error("Cancelled");
@@ -458,7 +486,7 @@ function Review({ data, match, other, source, target, close }: {
       // since the comparison. Never carry a choice onto a different target.
       const [left, right] = await Promise.all([other.inventory(), api.inventory()]);
       if (left.incomplete || right.incomplete || !compareMachines(left, right).some(row =>
-        JSON.stringify(row.match) === JSON.stringify(match))) throw new Error("The selection changed. Compare again.");
+        JSON.stringify(row.match) === JSON.stringify(match))) throw new Error(t("The selection changed. Compare again."));
       if (match.kind === "register") {
         const { agent, service } = match;
         const preview = await api.previewPublic(agent, service);
@@ -472,29 +500,29 @@ function Review({ data, match, other, source, target, close }: {
       const { agent, name } = match.server;
       const places = data.scan.servers.flatMap(s => s.places).filter(p => p.name === name && p.agent === agent && p.editable);
       const place = places[0];
-      if (!place || places.length !== 1) throw new Error(`Read ${AGENT[agent]} settings again.`);
+      if (!place || places.length !== 1) throw new Error(t("Read {agent} settings again.", { agent: AGENT[agent] }));
       const action = { name, agent, path: place.path, enabled: match.on, expected: match.server.identity };
       const preview = await api.previewServer(action);
       return { preview, apply: () => api.changeServer(action, preview.stamp) };
     }
-    void prepare().then(p => { if (current) setPlan(p); }, e => { if (current) setError(String(e)); });
+    void prepare().then(p => { if (current) setPlan(p); }, e => { if (current) setError(errorMessage(e)); });
     return () => { current = false; };
   }, [match, other, api, data.scan]);
   return (
-    <Dialog frame={frame} wide title={plan?.preview.title ?? "Preview change"} onClose={close}
-      note={`${source} → ${target}`} confirm="Apply change"
+    <Dialog frame={frame} wide title={plan ? backendText(plan.preview.title) : t("Preview change")} onClose={close}
+      note={`${named(source)} → ${named(target)}`} confirm={t("Apply change")}
       onConfirm={plan && !data.changes.busy ? () => { close(); void data.changes.perform(plan.apply); } : null}>
       {error ? (
-        <div className="mt-2"><Alert>{error}</Alert></div>
+        <div className="mt-2"><Alert>{backendText(error)}</Alert></div>
       ) : !plan ? (
         <p role="status" className="mt-2 flex items-center gap-2 py-1 text-soft">
-          <Icon name="reload" className="spin-slow size-4 shrink-0" />Reading…
+          <Icon name="reload" className="spin-slow size-4 shrink-0" />{t("Reading…")}
         </p>
       ) : (
         <div className="mt-2">
           {plan.preview.notes.length > 0 && (
             <div className="mb-3 space-y-1.5 panel px-3.5 py-2.5 text-[12px] leading-4 text-soft">
-              {plan.preview.notes.map(note => <p key={note}><Message>{note}</Message></p>)}
+              {plan.preview.notes.map(note => <p key={note}><Message>{backendText(note)}</Message></p>)}
             </div>
           )}
           {plan.preview.edits.map(edit => <Change key={edit.path} edit={edit} home={data.home} />)}
@@ -528,17 +556,17 @@ function Fleet({ peers, target, skillsOnly }: { skillsOnly: boolean; peers: (Des
   const { byMachine, items } = useMemo(() => fleetIndex(columns), [columns]);
   const term = query.trim().toLowerCase();
   const visible = items.filter(item => (kind === "all" || item.kind === kind) && item.name.toLowerCase().includes(term));
-  const states = { green: "Loaded", amber: "Limited", red: "Blocked", gray: "Off", none: "Missing" };
+  const states = { green: t("Loaded"), amber: t("Limited"), red: t("Blocked"), gray: t("Off"), none: t("Missing") };
   const loaded = names.filter(n => columns.get(n)).length;
   const reading = names.some(n => !columns.has(n));
   const incomplete = names.some(n => columns.has(n) && (!columns.get(n) || columns.get(n)?.incomplete));
   return (
-    <section className="card mb-3 overflow-hidden" aria-label="Inventory across machines">
+    <section className="card mb-3 overflow-hidden" aria-label={t("Inventory across machines")}>
       <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">Search all machines</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Search all machines")}</h2>
           <p className="mt-0.5 max-w-[58ch] text-[13px] leading-[18px] text-soft">
-            Find skills, instruction files and MCP servers by name. Typing stays local. Refresh checks the machines again over SSH.
+            {t("Find skills, instruction files and MCP servers by name. Typing stays local. Refresh checks the machines again over SSH.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 pt-0.5 text-[12px] leading-4 text-soft">
@@ -549,37 +577,37 @@ function Fleet({ peers, target, skillsOnly }: { skillsOnly: boolean; peers: (Des
       </header>
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-5">
         <input type="search" className="field-control min-w-40 flex-1" value={query} onChange={e => setQuery(e.target.value)}
-          aria-label="Search machine inventories" placeholder="Skill, instruction file or MCP server…" />
-        <select className="field-control w-auto" aria-label="Inventory type" value={kind} onChange={e => setKind(e.target.value)}>
-          <option value="all">All types</option>
+          aria-label={t("Search machine inventories")} placeholder={t("Skill, instruction file or MCP server…")} />
+        <select className="field-control w-auto" aria-label={t("Inventory type")} value={kind} onChange={e => setKind(e.target.value)}>
+          <option value="all">{t("All types")}</option>
           {Object.entries(groups).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select>
-        <Button icon="reload" disabled={reading} onClick={() => setRevision(n => n + 1)}>Refresh</Button>
+        <Button icon="reload" disabled={reading} onClick={() => setRevision(n => n + 1)}>{t("Refresh")}</Button>
       </div>
       {incomplete && (
         <p role="status" className="flex items-start gap-2 bg-limited/10 px-4 py-2.5 text-[12px] leading-4 text-limited sm:px-5">
           <Icon name="warning" className="mt-px size-4 shrink-0" />
-          <span>Some machines could not be read completely. Unknown cells may contain items.</span>
+          <span>{t("Some machines could not be read completely. Unknown cells may contain items.")}</span>
         </p>
       )}
       <div className="max-h-[62vh] overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-left text-[12px] leading-4">
-          <caption className="sr-only">Items on each machine</caption>
+          <caption className="sr-only">{t("Items on each machine")}</caption>
           <thead>
             <tr>
               <th scope="col" className="sticky top-0 left-0 z-30 min-w-[140px] border-b border-rule bg-raised px-4 py-2.5 text-left align-top font-medium text-soft">
-                Item
+                {t("Item")}
               </th>
               {names.map(n => {
                 const inv = columns.get(n);
-                const status = !columns.has(n) ? "Reading…" : !inv ? "Unavailable" : inv.incomplete ? "Incomplete" : plural(byMachine.get(n)!.size, "item");
+                const status = !columns.has(n) ? t("Reading…") : !inv ? t("Unavailable") : inv.incomplete ? t("Incomplete") : plural(byMachine.get(n)!.size, "item");
                 return (
                   <th key={n} scope="col" className="sticky top-0 z-20 min-w-[140px] border-b border-rule bg-raised px-3 py-2.5 text-left align-top font-medium">
-                    <span className="block [overflow-wrap:anywhere]">{n}</span>
+                    <span className="block [overflow-wrap:anywhere]">{named(n)}</span>
                     <span
                       className={`mt-0.5 block text-[12px] leading-4 font-normal ${
-                        status === "Unavailable" || status === "Incomplete" ? "text-limited" : "text-soft"
-                      } ${status === "Reading…" ? "motion-safe:animate-pulse" : ""}`}
+                        status === t("Unavailable") || status === t("Incomplete") ? "text-limited" : "text-soft"
+                      } ${status === t("Reading…") ? "motion-safe:animate-pulse" : ""}`}
                     >
                       {status}
                     </span>
@@ -614,7 +642,7 @@ function Fleet({ peers, target, skillsOnly }: { skillsOnly: boolean; peers: (Des
                       }`}
                     >
                       {switches ? (
-                        switches.length > 1 ? "Multiple registrations" : switches[0] === null ? "Registered · Unknown" : switches[0] ? "On" : "Off"
+                        switches.length > 1 ? t("Multiple registrations") : switches[0] === null ? t("Registered · Unknown") : switches[0] ? t("On") : t("Off")
                       ) : item?.states?.length ? (
                         <div className="flex">
                           {item.states.map(([id, colour]) => {
@@ -627,9 +655,9 @@ function Fleet({ peers, target, skillsOnly }: { skillsOnly: boolean; peers: (Des
                           })}
                         </div>
                       ) : item ? (
-                        item.loaded.map(id => AGENT[id]).join(", ") || "Not loaded"
-                      ) : !columns.has(n) ? "Reading…" : !inv || inv.incomplete ? (
-                        "Unknown"
+                        item.loaded.map(id => AGENT[id]).join(t(", ")) || t("Not loaded")
+                      ) : !columns.has(n) ? t("Reading…") : !inv || inv.incomplete ? (
+                        t("Unknown")
                       ) : (
                         "—"
                       )}
@@ -642,10 +670,10 @@ function Fleet({ peers, target, skillsOnly }: { skillsOnly: boolean; peers: (Des
               <tr>
                 <td colSpan={names.length + 1} className="px-4 py-6 text-left text-[13px] leading-5 text-soft">
                   {reading
-                    ? "Reading inventories…"
+                    ? t("Reading inventories…")
                     : loaded === 0
-                      ? "Could not read any inventories."
-                      : "No matching items in the available inventories."}
+                      ? t("Could not read any inventories.")
+                      : t("No matching items in the available inventories.")}
                 </td>
               </tr>
             )}
@@ -675,28 +703,27 @@ function Consolidate({ data, files, other, source, target, close }: {
     void data.changes.perform(async () => api.receiveMissing(await read(), preview.stamp));
   } : null;
   return (
-    <Dialog frame={frame} wide title={review ? "Review missing items" : "Choose missing items"} onClose={close}
-      note={<span className="[overflow-wrap:anywhere]">{source} → {target}</span>}
-      confirm={review ? `Copy ${count}` : `Preview ${count}`}
+    <Dialog frame={frame} wide title={review ? t("Review missing items") : t("Choose missing items")} onClose={close}
+      note={<span className="[overflow-wrap:anywhere]">{named(source)} → {named(target)}</span>}
+      confirm={review ? t("Copy {items}", { items: count }) : t("Preview {items}", { items: count })}
       onConfirm={review ? copy : !selected.length || data.changes.busy ? null : () => setReview(true)}>
       {review ? (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[13px] text-soft">{count} · Existing items stay in place.</span>
-            <Button size="sm" onClick={() => setReview(false)}>Change selection</Button>
+            <span className="text-[13px] text-soft">{t("{items} · Existing items stay in place.", { items: count })}</span>
+            <Button size="sm" onClick={() => setReview(false)}>{t("Change selection")}</Button>
           </div>
           <PreviewBox look={look} home={data.home} />
         </>
       ) : (
         <>
           <p className="text-[13px] leading-5 text-soft">
-            Preview reads only the selected items from {source}. Copy adds them to {target} with one undo.
-            Existing files, agent settings and MCP servers stay in place.
+            {t("Preview reads only the selected items from {source}. Copy adds them to {target} with one undo. Existing files, agent settings and MCP servers stay in place.", { source: named(source), target: named(target) })}
           </p>
           <div className="my-2 flex items-center gap-2">
-            <p className="mr-auto text-[13px] tabular-nums" role="status">{selected.length} of {items.length} selected</p>
-            <Button size="sm" variant="ghost" disabled={selected.length === items.length} onClick={() => setPicked(new Set(items))}>Select all</Button>
-            <Button size="sm" variant="ghost" disabled={!selected.length} onClick={() => setPicked(new Set())}>Clear</Button>
+            <p className="mr-auto text-[13px] tabular-nums" role="status">{t("{selected} of {total} selected", { selected: selected.length, total: items.length })}</p>
+            <Button size="sm" variant="ghost" disabled={selected.length === items.length} onClick={() => setPicked(new Set(items))}>{t("Select all")}</Button>
+            <Button size="sm" variant="ghost" disabled={!selected.length} onClick={() => setPicked(new Set())}>{t("Clear")}</Button>
           </div>
           <ul className="card">
             {items.map(item => (
@@ -710,7 +737,7 @@ function Consolidate({ data, files, other, source, target, close }: {
                       setPicked(next);
                     }} />
                   <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{item.file.name}</span>
-                  <span className="text-[12px] text-soft">{item.file.kind === "skill" ? "Skill folder" : "Instructions"}</span>
+                  <span className="text-[12px] text-soft">{item.file.kind === "skill" ? t("Skill folder") : t("Instructions")}</span>
                 </label>
               </li>
             ))}

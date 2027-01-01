@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { rare, recorded } from "./insights";
 import { cellKey, isLoaded } from "./summary";
 import type { AgentId, Scan, Usage } from "./types";
@@ -33,8 +34,8 @@ export function overlaps(scan: Scan) {
     if (!entry.copy || !isLoaded(entry)) continue;
     const copy = copies.get(entry.copy);
     if (!copy) continue;
-    add(cell.agent, name, "Identical SKILL.md", copy.hash);
-    add(cell.agent, name, "Matching descriptions", copy.manifest.description?.trim().toLowerCase().replace(/\s+/g, " "));
+    add(cell.agent, name, t("Identical SKILL.md"), copy.hash);
+    add(cell.agent, name, t("Matching descriptions"), copy.manifest.description?.trim().toLowerCase().replace(/\s+/g, " "));
   }
   const seen = new Set<string>();
   return [...groups.values()].flatMap(({ agent, reason, names }) => {

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useMachine } from "./api";
 import type { Data } from "./app";
 import { Dialog, Part } from "./dialog";
+import { rich, t } from "./i18n";
 import { heldOf, heldWarning } from "./intent";
 import { AgentPicker, type Look, PreviewBox, plain, useLook } from "./preview";
 import { hasSource, isLoaded, isSource } from "./summary";
@@ -26,13 +27,13 @@ export function receivers(skill: Skill): AgentId[] {
 /** Why a skill cannot go to several agents at once. The reason from the scan can be an instruction or a description. */
 export function oneAtATime(reason: string | null | undefined): string {
   const why = reason ? plain(reason) : "";
-  return why ? `It can go to one agent at a time. ${sentence(why)}.` : "Only skills that you added yourself can go to several agents at once.";
+  return why ? t("It can go to one agent at a time. {reason}.", { reason: sentence(why) }) : t("Only skills that you added yourself can go to several agents at once.");
 }
 
 const WAYS: Record<Way, [name: string, about: string]> = {
-  link: ["Link", "One folder for both, so a change to the skill reaches both."],
-  copy: ["Copy", "Two folders. Each can change on its own."],
-  move: ["Move", "The skill leaves its old place."],
+  link: [t("Link"), t("One folder for both, so a change to the skill reaches both.")],
+  copy: [t("Copy"), t("Two folders. Each can change on its own.")],
+  move: [t("Move"), t("The skill leaves its old place.")],
 };
 
 /** fx follows no links in its own folder, and an update can move the folder of a plugin. */
@@ -53,8 +54,8 @@ function useCapture(skill: Skill, wanted: boolean, versions: number): Captured {
   const [captured, setCaptured] = useState<Captured>(null);
   useEffect(() => {
     if (!wanted) return;
-    if (destination) return setCaptured({ why: "Over SSH, give it to one agent at a time." });
-    if (versions > 1) return setCaptured({ why: "This skill has different versions here. Use one copy everywhere first, or give it to one agent at a time." });
+    if (destination) return setCaptured({ why: t("Over SSH, give it to one agent at a time.") });
+    if (versions > 1) return setCaptured({ why: t("This skill has different versions here. Use one copy everywhere first, or give it to one agent at a time.") });
     let live = true;
     (async (): Promise<Captured> => {
       const { files } = await api.library<Inventory>({ op: "inventory" });
@@ -141,23 +142,23 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
     wish.do !== "add"
       ? null
       : !from
-        ? "There is no copy of this skill to start from."
+        ? t("There is no copy of this skill to start from.")
         : !agent
-          ? "No other agent can take a copy."
+          ? t("No other agent can take a copy.")
           : document && several.length === 0
-            ? "Choose at least one agent."
+            ? t("Choose at least one agent.")
             : null;
   const note = changes.busy
-    ? "Applying…"
+    ? t("Applying…")
     : waiting
-      ? "Nothing will change."
+      ? t("Nothing will change.")
       : look === null
-        ? "Checking the files…"
+        ? t("Checking the files…")
         : "error" in look
-          ? "Nothing has changed."
+          ? t("Nothing has changed.")
           : many
-            ? "One undo takes back every copy."
-            : "You can undo this.";
+            ? t("One undo takes back every copy.")
+            : t("You can undo this.");
   return (
     <Dialog
       frame={dialog}
@@ -165,16 +166,16 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
       tile={<SkillTile name={skill.name} size="lg" />}
       title={
         wish.do === "delete"
-          ? `Delete ${skill.name}`
+          ? t("Delete {name}", { name: skill.name })
           : wish.do === "sync"
-            ? `Use one copy of ${skill.name} everywhere`
+            ? t("Use one copy of {name} everywhere", { name: skill.name })
             : agents.length > 1
-              ? `Give ${skill.name} to more agents`
-              : `Give ${skill.name} to another agent`
+              ? t("Give {name} to more agents", { name: skill.name })
+              : t("Give {name} to another agent", { name: skill.name })
       }
       note={note}
       destructive={wish.do === "delete"}
-      confirm={wish.do === "delete" ? "Delete" : wish.do === "sync" ? "Sync" : many ? `Copy to ${several.length} agents` : way ? WAYS[way][0] : "Add"}
+      confirm={wish.do === "delete" ? t("Delete") : wish.do === "sync" ? t("Sync") : many ? t("Copy to {count} agents", { count: several.length }) : way ? WAYS[way][0] : t("Add")}
       onConfirm={
         preview && !changes.busy && (action || install)
           ? () => {
@@ -187,8 +188,9 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
     >
       {wish.do === "sync" && (
         <p className="mt-1 max-w-[58ch] text-[13px] leading-5 text-soft">
-          The other copies become links to <Message>{`\`${short(wish.from.path, home)}\``}</Message>, so a change to it
-          reaches every agent.
+          {rich("The other copies become links to {path}, so a change to it reaches every agent.", {
+            path: <Message>{`\`${short(wish.from.path, home)}\``}</Message>,
+          })}
         </p>
       )}
       {wish.do === "sync" && held && (
@@ -209,21 +211,21 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
               />
               <p className="mt-2 text-[13px] leading-[18px] text-soft">
                 {many
-                  ? `${list(several.map((id) => AGENT[id]))} each get a copy of their own.`
-                  : "Choose more than one to give each its own copy at once."}
+                  ? t("{agents} each get a copy of their own.", { agents: list(several.map((id) => AGENT[id])) })
+                  : t("Choose more than one to give each its own copy at once.")}
               </p>
             </div>
           )}
           {!document && wish.do === "add" && !wish.from && agents.length > 1 && (
             <p className="flex items-start gap-2 text-[13px] leading-[18px] text-soft">
               <Icon name={captured ? "info" : "reload"} className={`mt-px size-3.5 shrink-0 ${captured ? "" : "spin-slow"}`} />
-              {captured && "why" in captured ? captured.why : "Checking whether it can go to several agents at once…"}
+              {captured && "why" in captured ? captured.why : t("Checking whether it can go to several agents at once…")}
             </p>
           )}
           {!document && from && agents.length > 0 && (
             <div className="grid gap-1.5">
               <label htmlFor="change-agent" className="text-[12px] leading-4 font-medium text-soft">
-                Agent
+                {t("Agent")}
               </label>
               <select
                 id="change-agent"
@@ -242,7 +244,7 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
           {!many && !wish.from && sources.length > 1 && (
             <div className="grid gap-1.5">
               <label htmlFor="change-from" className="text-[12px] leading-4 font-medium text-soft">
-                From
+                {t("From")}
               </label>
               <select
                 id="change-from"
@@ -261,7 +263,7 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
           {!many && open.length > 0 && (
             <div className="grid gap-1.5">
               <span id="change-way" className="text-[12px] leading-4 font-medium text-soft">
-                How
+                {t("How")}
               </span>
               <div role="radiogroup" aria-labelledby="change-way" className="grid gap-1 rounded-[11px] bg-field p-1">
                 {open.map((each) => {
@@ -300,7 +302,7 @@ export function ChangeDialog(props: Data & { skill: Skill; wish: Wish; close(): 
           )}
         </div>
       )}
-      <Part>What changes</Part>
+      <Part>{t("What changes")}</Part>
       {waiting ? (
         <p className="text-[13px] leading-5 text-soft">{waiting}</p>
       ) : (

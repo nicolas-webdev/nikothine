@@ -23,7 +23,7 @@ It runs formatting, Clippy and the Rust tests, the checks and tests of the deskt
 
 ## Prepare a release
 
-1. Add notes under `## [Unreleased]` in `CHANGELOG.md` and commit them. They become the GitHub release notes.
+1. Add notes under `## [Unreleased]` in `CHANGELOG.md` and in the matching section of each translation, such as `## [未リリース]` in `CHANGELOG.ja.md`. Commit them together. The English notes appear in the GitHub release with a link to the Japanese notes.
 2. Run `scripts/release.sh 1.1.0`.
 
 The script sets the version in `Cargo.toml`, `Cargo.lock`, the `package.json` of `apps/desktop`, `apps/gateway` and `apps/site`, and in `tauri.conf.json` if it has one. It moves the unreleased notes under the new version and runs `scripts/check.sh`. If a check fails, the files go back as they were.

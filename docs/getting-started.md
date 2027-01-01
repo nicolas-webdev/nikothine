@@ -71,6 +71,8 @@ You do this once. Installing with `install.sh` avoids this step, and later updat
 
 On first launch nikothine scans your Mac and lists the agents it found. Choose where to start and select **Continue**, or choose **Skip** to go to Home.
 
+The app follows your macOS language by default. You can choose English or 日本語 on the first screen or in **Settings → Appearance → Display language**. The window reloads when the language changes.
+
 Home tells you how things stand. Its main button leads to the next useful step: open problems, waiting GitHub changes, or differences you had set aside that changed since. Below are up to three problems, a card for each agent and shortcuts for common tasks.
 
 ## Things to try first

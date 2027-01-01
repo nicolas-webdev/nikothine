@@ -1,3 +1,4 @@
+import { backendText, t } from "./i18n";
 import type { Held } from "./intent";
 import { cellKey, faults, problems } from "./summary";
 import type { AgentId, Effect, Fix, Instructions, Receipt, Scan } from "./types";
@@ -79,22 +80,22 @@ export function canApply(issue: Issue): boolean {
 }
 
 export function wayOut(issue: Issue): string {
-  if (issue.settled) return "Kept as is";
-  if (!issue.fix) return "No repair yet";
-  if (issue.fix.error) return "Repair it elsewhere";
-  if (issue.held) return "Review copies";
-  if (issue.fix.mode === "by_you" && !issue.fix.command) return "Repair it elsewhere";
-  return { automatic: "Safe to apply", review: "Look first", by_you: "Run a command" }[issue.fix.mode];
+  if (issue.settled) return t("Kept as is");
+  if (!issue.fix) return t("No repair yet");
+  if (issue.fix.error) return t("Repair it elsewhere");
+  if (issue.held) return t("Review copies");
+  if (issue.fix.mode === "by_you" && !issue.fix.command) return t("Repair it elsewhere");
+  return { automatic: t("Safe to apply"), review: t("Look first"), by_you: t("Run a command") }[issue.fix.mode];
 }
 
 /** What each label of `wayOut` means, in one or two sentences. */
 export const WAYS: [label: string, meaning: string][] = [
-  ["Safe to apply", "The repair takes nothing away that works. nikothine keeps the original, and Undo puts it back."],
-  ["Look first", "The repair can remove something you may want, such as a copy of a skill. Read the lines that change before you apply. Undo puts it back."],
-  ["Review copies", "Group changes skip skills with copies you kept in Sync or excluded in the Library. Open a skill to choose a specific copy."],
-  ["Run a command", "You run the command yourself in a terminal. nikothine cannot undo a command."],
-  ["No repair yet", "nikothine has no repair of its own. An agent can propose one, and you see it before anything changes."],
-  ["Repair it elsewhere", "The files belong to a plugin or an installer, or nikothine cannot write them. Change them at their source."],
+  [t("Safe to apply"), t("The repair takes nothing away that works. nikothine keeps the original, and Undo puts it back.")],
+  [t("Look first"), t("The repair can remove something you may want, such as a copy of a skill. Read the lines that change before you apply. Undo puts it back.")],
+  [t("Review copies"), t("Group changes skip skills with copies you kept in Sync or excluded in the Library. Open a skill to choose a specific copy.")],
+  [t("Run a command"), t("You run the command yourself in a terminal. nikothine cannot undo a command.")],
+  [t("No repair yet"), t("nikothine has no repair of its own. An agent can propose one, and you see it before anything changes.")],
+  [t("Repair it elsewhere"), t("The files belong to a plugin or an installer, or nikothine cannot write them. Change them at their source.")],
 ];
 
 export function wayOutWhy(issue: Issue): string {
@@ -117,7 +118,7 @@ export function narrow(all: Issue[], agent: AgentId | null, show: ShowRepairs, t
     (issue) =>
       (!agent || issue.agents.includes(agent)) &&
       (show === "all" || (show === "repair") === hasRepair(issue)) &&
-      (!needle || [issue.title, ...issue.skills].some((word) => word.toLowerCase().includes(needle))),
+      (!needle || [issue.title, backendText(issue.title), ...issue.skills].some((word) => word.toLowerCase().includes(needle))),
   );
 }
 
@@ -138,8 +139,8 @@ export function scanChange(before: Set<string>, after: Set<string>): string {
   const same = [...before].filter(key => after.has(key)).length;
   const gone = before.size - same;
   const added = after.size - same;
-  if (!gone && !added) return "Nothing changed since the last read.";
-  return `Re-read complete: ${gone} resolved · ${same} still present · ${added} new`;
+  if (!gone && !added) return t("Nothing changed since the last read.");
+  return t("Re-read complete: {gone} resolved · {same} still present · {added} new", { gone, same, added });
 }
 
 /** User-directed changes have no repair rule to return to after undo. */

@@ -180,7 +180,7 @@ test("an agent page reports changes and errors", async () => {
   expect(host.textContent).toContain("Did mcp-server");
   expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Undo")).toBe(true);
   await click("Fail");
-  expect(host.textContent).toContain("Nothing was changed: Error: refused.");
+  expect(host.textContent).toContain("Nothing was changed: refused.");
 });
 
 test("undoing a change that repaired nothing returns to History", async () => {

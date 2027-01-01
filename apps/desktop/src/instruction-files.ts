@@ -1,3 +1,5 @@
+import { number } from "./words";
+import { t } from "./i18n";
 import type { AgentId, AgentInstructions, InstructionFile } from "./types";
 
 /** The tokens a file costs in every session. Off files and files that apply on demand cost none. */
@@ -6,9 +8,9 @@ export function sessionTokens(file: InstructionFile): number {
 }
 
 export function weight(file: InstructionFile): string {
-  if (file.load.state === "off") return "0 tokens";
-  if (file.on_demand) return "only when it applies";
-  return `${file.tokens.toLocaleString("en-US")} ${file.tokens === 1 ? "token" : "tokens"}`;
+  if (file.load.state === "off") return t("0 tokens");
+  if (file.on_demand) return t("only when it applies");
+  return t(file.tokens === 1 ? "{count} token" : "{count} tokens", { count: number(file.tokens) });
 }
 
 /** One file on disk and every agent that reads it. A link counts as the file it leads to. */

@@ -8,6 +8,7 @@ import { BrandTile } from "./tile";
 import type { Scan, ServerAction } from "./types";
 import { Icon, Path } from "./ui";
 import { AGENT, plural, short } from "./words";
+import { backendText, t } from "./i18n";
 
 export type SwitchReview = {
   actions: ServerAction[];
@@ -27,9 +28,9 @@ export function ServerReview({ review, data, close }: { review: SwitchReview; da
   const preview = look && "preview" in look ? look.preview : null;
   const slots = new Map(serverSlots(review.scan).map(slot => [registrationKey(slot), slot]));
   return (
-    <Dialog frame={dialog} title="Review MCP changes" onClose={close}
-      note="One undo restores all changed files. Start a new agent session to pick up the settings."
-      confirm={`Apply ${plural(choices.length, "change")}`}
+    <Dialog frame={dialog} title={t("Review MCP changes")} onClose={close}
+      note={t("One undo restores all changed files. Start a new agent session to pick up the settings.")}
+      confirm={t("Apply {changes}", { changes: plural(choices.length, "change") })}
       onConfirm={preview && !data.changes.busy && !stale ? () => {
         void data.changes.perform(async () => {
           await review.peer?.verify(choices);
@@ -39,10 +40,10 @@ export function ServerReview({ review, data, close }: { review: SwitchReview; da
       } : null}>
       <p className="mb-3 text-[13px] leading-5 text-soft [overflow-wrap:anywhere]">
         {review.fromMac
-          ? `These names match the saved list from Mac ${review.fromMac}. Check the local service before turning it on. Accounts and addresses can differ.`
+          ? t("These names match the saved list from Mac {machine}. Check the local service before turning it on. Accounts and addresses can differ.", { machine: review.fromMac })
           : review.peer
-            ? `Match the checked switches on ${review.peer.to} to ${review.peer.from}. Only existing registrations with matching targets are shown. Sign-ins stay on each machine.`
-            : "Only the checked switches will change. Other servers, sign-ins and skill profiles stay as they are."}
+            ? t("Match the checked switches on {to} to {from}. Only existing registrations with matching targets are shown. Sign-ins stay on each machine.", { to: review.peer.to, from: review.peer.from })
+            : t("Only the checked switches will change. Other servers, sign-ins and skill profiles stay as they are.")}
       </p>
       <ul className="card">
         {review.actions.map(action => {
@@ -52,7 +53,7 @@ export function ServerReview({ review, data, close }: { review: SwitchReview; da
             <li key={key}>
               <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5">
                 <input type="checkbox" className="size-4 shrink-0 accent-action" checked={!skip.includes(key)}
-                  aria-label={`${action.name} in ${AGENT[action.agent]}`}
+                  aria-label={t("{name} in {agent}", { name: action.name, agent: AGENT[action.agent] })}
                   onChange={e => setSkip(e.target.checked ? skip.filter(k => k !== key) : [...skip, key])} />
                 <BrandTile name={action.name} size="sm" />
                 <span className="min-w-0 flex-1">
@@ -60,20 +61,20 @@ export function ServerReview({ review, data, close }: { review: SwitchReview; da
                   {slot.target && <span className="block text-[12px] text-soft [overflow-wrap:anywhere]">{slot.target}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-[13px]">
-                  <span className="text-soft">{action.enabled ? "Off" : "On"}</span><Icon name="next" className="size-3" />
-                  <b className="font-semibold">{skip.includes(key) ? "Skip" : action.enabled ? "On" : "Off"}</b>
+                  <span className="text-soft">{action.enabled ? t("Off") : t("On")}</span><Icon name="next" className="size-3" />
+                  <b className="font-semibold">{skip.includes(key) ? t("Skip") : action.enabled ? t("On") : t("Off")}</b>
                 </span>
               </label>
             </li>
           );
         })}
       </ul>
-      <Part>Settings files</Part>
+      <Part>{t("Settings files")}</Part>
       <div className="min-h-10 text-[13px]">
-        {stale ? <Failed>The scan changed. Close this review and check the switches again.</Failed>
-          : !choices.length ? <p role="status" className="text-soft">Choose at least one change.</p>
-          : !look ? <p role="status" className="text-soft">Checking files…</p>
-          : "error" in look ? <Failed>{look.error}</Failed>
+        {stale ? <Failed>{t("The scan changed. Close this review and check the switches again.")}</Failed>
+          : !choices.length ? <p role="status" className="text-soft">{t("Choose at least one change.")}</p>
+          : !look ? <p role="status" className="text-soft">{t("Checking files…")}</p>
+          : "error" in look ? <Failed>{backendText(look.error)}</Failed>
           : <ul className="space-y-1.5">{look.preview.edits.map(e =>
             <li key={e.path}><Path>{short(e.path, data.home)}</Path></li>)}</ul>}
       </div>

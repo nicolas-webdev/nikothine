@@ -2,7 +2,7 @@
 import { act, type ReactNode } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CHECK_EVERY, type Installed, LatestUpdate, type Rollback, type UpdateCheck, UpdateNotice, resetSelfUpdate } from "./self-update";
+import { CHECK_EVERY, type Installed, LatestUpdate, type Rollback, type UpdateCheck, UpdateNotice, resetSelfUpdate, useSelfUpdating } from "./self-update";
 
 const invoke = vi.hoisted(() => vi.fn());
 const machine = vi.hoisted(() => ({ destination: null as null | { host: string; port: null } }));
@@ -110,7 +110,12 @@ test("Settings shows the version, progress and errors with the log", async () =>
   vi.useFakeTimers();
   let fail!: (reason: string) => void;
   installing = () => new Promise((_, reject) => { fail = reject; });
-  await render(<><UpdateNotice /><LatestUpdate /></>);
+  function ReloadGuard() {
+    return <select id="reload" disabled={useSelfUpdating()} />;
+  }
+  const locked = () => host.querySelector<HTMLSelectElement>("#reload")!.disabled;
+  await render(<><UpdateNotice /><LatestUpdate /><ReloadGuard /></>);
+  expect(locked()).toBe(false);
   expect(calls("self_update_check")).toHaveLength(1);
   expect(host.textContent).toContain("commit aaaaaaaaaaaa");
   await click("Update to latest");
@@ -121,7 +126,9 @@ test("Settings shows the version, progress and errors with the log", async () =>
   expect(host.textContent).toContain("Building the app…");
   expect(host.textContent).toContain("Updating…");
   expect(button("Check for updates")!.disabled).toBe(true);
+  expect(locked()).toBe(true);
   await act(async () => fail("Building the app failed."));
+  expect(locked()).toBe(false);
   const alert = host.querySelector('[role="alert"]')!;
   expect(alert.textContent).toContain("Building the app failed.");
   expect(alert.textContent).toContain(log);

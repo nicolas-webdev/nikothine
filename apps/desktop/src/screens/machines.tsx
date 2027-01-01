@@ -9,6 +9,7 @@ import { IconTile } from "../tile";
 import { Badge, Button, Icon, Path, Title, Tool } from "../ui";
 import { time } from "../words";
 import { storage } from "../storage";
+import { backendText, rich, t } from "../i18n";
 
 function SectionHeader({ title, about, actions }: { title: string; about?: string; actions?: ReactNode }) {
   return (
@@ -22,28 +23,28 @@ function SectionHeader({ title, about, actions }: { title: string; about?: strin
   );
 }
 
-function CopyCommand({ command, label = "Copy" }: { command: string; label?: string }) {
+function CopyCommand({ command, label = t("Copy") }: { command: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       size="sm"
       variant="ghost"
       icon={copied ? "check" : "copy"}
-      title={`Copy “${command}” to paste in Terminal`}
+      title={t("Copy “{command}” to paste in Terminal", { command })}
       onClick={() => void navigator.clipboard.writeText(command).then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1600);
       }, () => {})}
     >
-      {copied ? "Copied" : label}
+      {copied ? t("Copied") : label}
     </Button>
   );
 }
 
 const STEPS: [title: string, about: ReactNode][] = [
-  ["Check SSH in Terminal", "It must accept your SSH key. If the test command below says Permission denied, set up a key first. No password is asked for or stored."],
-  ["Add it here", "Type the alias from your SSH config, or user@host. Adding it changes nothing on that machine."],
-  ["Check, then install", "Check reads which nikothine build is there. Install, update, roll back and uninstall each show a preview first."],
+  [t("Check SSH in Terminal"), t("It must accept your SSH key. If the test command below says Permission denied, set up a key first. No password is asked for or stored.")],
+  [t("Add it here"), t("Type the alias from your SSH config, or user@host. Adding it changes nothing on that machine.")],
+  [t("Check, then install"), t("Check reads which nikothine build is there. Install, update, roll back and uninstall each show a preview first.")],
 ];
 
 function FirstSteps() {
@@ -86,7 +87,7 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         storage.setItem(RECENT, JSON.stringify([target, ...others].slice(0, 8)));
       }
     } catch (e) {
-      setRefused({ label, why: String(e) });
+      setRefused({ label, why: backendText(String(e)) });
       setConnecting(null);
     }
   }
@@ -102,10 +103,10 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
   function add(item: Destination | null) {
     if (!item) {
       return setFormError(port && (!/^\d+$/.test(port) || +port < 1 || +port > 65535)
-        ? "The port is a number from 1 to 65535. Leave it empty for the usual port 22."
-        : "Enter an alias from your SSH config, or user@host, without spaces or ssh:// in front.");
+        ? t("The port is a number from 1 to 65535. Leave it empty for the usual port 22.")
+        : t("Enter an alias from your SSH config, or user@host, without spaces or ssh:// in front."));
     }
-    if (list.some(existing => address(existing) === address(item))) return setFormError(`${address(item)} is already in the list.`);
+    if (list.some(existing => address(existing) === address(item))) return setFormError(t("{machine} is already in the list.", { machine: address(item) }));
     setRemoved(null);
     change([...list, item]);
     setHost("");
@@ -124,11 +125,11 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
     setRemoved(null);
   }
   const localReport = canUpdateLocal(local) ? local : null;
-  const outdated = [...reports.values()].filter(r => buildStatus(r).text === "Update available").length;
+  const outdated = [...reports.values()].filter(r => buildStatus(r).text === t("Update available")).length;
   return (
     <div className="mx-auto max-w-[920px]">
-      <Title about="Macs and Linux machines that this Mac looks after over SSH.">
-        Manage machines
+      <Title about={t("Macs and Linux machines that this Mac looks after over SSH.")}>
+        {t("Manage machines")}
       </Title>
       {desktop && (
         <div className="mb-4">
@@ -147,14 +148,14 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         <div className="mb-4 flex items-start gap-2.5 panel px-4 py-3">
           <Icon name="info" className="mt-0.5 size-4 shrink-0 text-soft" />
           <p className="min-w-0 text-[13px] leading-[18px] text-soft">
-            <span className="font-medium text-ink">Checking and installing needs the Mac app.</span> SSH runs only from
-            the app. Here you can still keep the list of machines.
+            {rich("{lead} SSH runs only from the app. Here you can still keep the list of machines.",
+              { lead: <span className="font-medium text-ink">{t("Checking and installing needs the Mac app.")}</span> })}
           </p>
         </div>
       )}
       {list.length === 0 && (
-        <section aria-label="How to add a machine" className="mb-4">
-          <h2 className="mb-3 text-[17px] leading-6 font-semibold tracking-[-0.01em]">Add your first machine in three steps</h2>
+        <section aria-label={t("How to add a machine")} className="mb-4">
+          <h2 className="mb-3 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Add your first machine in three steps")}</h2>
           <FirstSteps />
         </section>
       )}
@@ -163,18 +164,18 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         onSubmit={event => { event.preventDefault(); if (!locked && host) add(destination(host, port)); }}
       >
         <div>
-          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">Add a machine</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Add a machine")}</h2>
           <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-            A machine you trust, reached with your SSH key. It does not need nikothine yet; you can install it from here.
+            {t("A machine you trust, reached with your SSH key. It does not need nikothine yet; you can install it from here.")}
           </p>
           <div className="mt-3.5 flex flex-wrap items-end gap-2.5">
             <label className="min-w-[180px] flex-1">
-              <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">SSH alias or user@host</span>
+              <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">{t("SSH alias or user@host")}</span>
               <input
                 className="field-control w-full"
                 value={host}
                 onChange={e => { setHost(e.target.value); setFormError(""); }}
-                placeholder="studio or me@studio.local"
+                placeholder={t("studio or me@studio.local")}
                 aria-invalid={!!formError}
                 aria-describedby="machine-form-help"
                 autoComplete="off"
@@ -183,7 +184,7 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
               />
             </label>
             <label className="w-24">
-              <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">Port</span>
+              <span className="mb-1.5 block text-[12px] leading-4 font-medium text-soft">{t("Port")}</span>
               <input
                 inputMode="numeric"
                 className="field-control w-full"
@@ -197,7 +198,7 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
             {/* A real submit button, so that Return in either field adds the machine. */}
             <button type="submit" disabled={locked || !host.trim()}
               className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-control border border-action bg-action px-3 py-1 font-medium text-white shadow-[inset_0_1px_0_#ffffff1c] transition-colors enabled:hover:bg-action-hover disabled:opacity-50">
-              <Icon name="plus" className="size-3.5" />Add
+              <Icon name="plus" className="size-3.5" />{t("Add")}
             </button>
           </div>
           <div id="machine-form-help" className="mt-2 min-h-5 text-[12px] leading-4">
@@ -205,12 +206,12 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
               <p role="alert" className="flex items-start gap-1.5 text-blocked"><Icon name="warning" className="mt-px size-3.5 shrink-0" />{formError}</p>
             ) : typed ? (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-soft">
-                <span>Test it first in Terminal:</span>
+                <span>{t("Test it first in Terminal:")}</span>
                 <code className="rounded-[5px] bg-field px-1.5 py-0.5 font-mono text-[12px] text-ink select-text">{sshCommand(typed)}</code>
                 <CopyCommand command={sshCommand(typed)} />
               </p>
             ) : (
-              <p className="text-soft">The alias is the Host name in ~/.ssh/config. The port is 22 unless you changed it.</p>
+              <p className="text-soft">{t("The alias is the Host name in ~/.ssh/config. The port is 22 unless you changed it.")}</p>
             )}
           </div>
         </div>
@@ -220,22 +221,28 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         <div role="status" className="pop-enter mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 panel px-3.5 py-2 text-[12px] leading-4">
           <Icon name="checkCircle" className="size-4 shrink-0 text-loaded" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            Stopped managing <b className="font-semibold">{address(removed.item)}</b>. Nothing changed on that machine.
+            {rich("Stopped managing {machine}. Nothing changed on that machine.",
+              { machine: <b className="font-semibold">{address(removed.item)}</b> })}
           </span>
-          <Button size="sm" onClick={restore}>Undo</Button>
-          <Tool icon="close" label="Dismiss" onClick={() => setRemoved(null)} />
+          <Button size="sm" onClick={restore}>{t("Undo")}</Button>
+          <Tool icon="close" label={t("Dismiss")} onClick={() => setRemoved(null)} />
         </div>
       )}
 
       <SectionHeader
-        title="Managed machines"
-        about={list.length
-          ? `${list.length} ${list.length === 1 ? "machine" : "machines"}${outdated ? ` · ${outdated} can update` : ""}. Check reads each one over SSH; nothing changes until you confirm a preview.`
-          : undefined}
+        title={t("Managed machines")}
+        about={!list.length ? undefined
+          : outdated
+            ? list.length === 1
+              ? t("{count} machine · {outdated} can update. Check reads each one over SSH; nothing changes until you confirm a preview.", { count: list.length, outdated })
+              : t("{count} machines · {outdated} can update. Check reads each one over SSH; nothing changes until you confirm a preview.", { count: list.length, outdated })
+            : list.length === 1
+              ? t("{count} machine. Check reads each one over SSH; nothing changes until you confirm a preview.", { count: list.length })
+              : t("{count} machines. Check reads each one over SSH; nothing changes until you confirm a preview.", { count: list.length })}
         actions={
           desktop && list.length > 0 ? (
             <Button icon="reload" disabled={locked || !!checking} onClick={() => { setFormError(""); void refresh(); }}>
-              {checking ? "Checking…" : "Check all"}
+              {checking ? t("Checking…") : t("Check all")}
             </Button>
           ) : undefined
         }
@@ -245,11 +252,11 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
       {refused && (
         <p role="alert" className="mb-3 flex items-start gap-2 rounded-[10px] border border-blocked/25 bg-removed px-3 py-2.5 text-[12px] leading-4 text-blocked">
           <Icon name="warning" className="mt-px size-4 shrink-0" />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Could not connect to {refused.label}: {refused.why}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t("Could not connect to {machine}: {reason}", { machine: refused.label === "This Mac" ? t("This Mac") : refused.label, reason: refused.why })}</span>
         </p>
       )}
       {asking && desktop && list.length > 0 && (
-        <p className="mb-3 rounded-[8px] bg-limited/10 px-3 py-2 text-[12px] text-limited">Switching machines stops the agent working on your repair.</p>
+        <p className="mb-3 rounded-[8px] bg-limited/10 px-3 py-2 text-[12px] text-limited">{t("Switching machines stops the agent working on your repair.")}</p>
       )}
 
       {plan && (
@@ -258,22 +265,21 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         </div>
       )}
 
-      <ul className="card overflow-hidden" aria-label="Managed machines">
+      <ul className="card overflow-hidden" aria-label={t("Managed machines")}>
         <li className="px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
             <IconTile icon="laptop" tone="solid" />
             <div className="min-w-0 flex-1 basis-44">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="min-w-0 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">This Mac</h3>
+                <h3 className="min-w-0 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{t("This Mac")}</h3>
                 {desktop && local && <Badge tone={localState(local).tone}>{localState(local).text}</Badge>}
               </div>
               {desktop && local ? (
                 <>
                   <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-                    Installed {versionLabel(local.version)} · {build(local.installed)}
-                    {local.available && local.available !== local.installed && (
-                      <> · Available {versionLabel(local.available_version)} · {build(local.available)}</>
-                    )}
+                    {t("Installed {version} · {build}", { version: versionLabel(local.version), build: build(local.installed) })}
+                    {local.available && local.available !== local.installed &&
+                      t(" · Available {version} · {build}", { version: versionLabel(local.available_version), build: build(local.available) })}
                   </p>
                   <p className="mt-0.5 text-[13px] leading-[18px] text-soft"><Path>{local.path}</Path></p>
                   {local.cli && <LocalPart name="CLI" part={local.cli} version />}
@@ -283,19 +289,19 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
                 </>
               ) : (
                 <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
-                  {desktop ? (localError || "Checking the installed build…") : "Builds for the other machines come from this Mac."}
+                  {desktop ? (localError ? backendText(localError) : t("Checking the installed build…")) : t("Builds for the other machines come from this Mac.")}
                 </p>
               )}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {desktop && active && select && (
                 <Button size="sm" variant="tinted" disabled={locked || held} onClick={() => void connect(null)}>
-                  {connecting === "This Mac" ? "Connecting…" : "Return to this Mac"}
+                  {connecting === "This Mac" ? t("Connecting…") : t("Return to this Mac")}
                 </Button>
               )}
               {desktop && localReport && (
                 <Button size="sm" disabled={locked} onClick={() => setPlan({ kind: "local", report: localReport })}>
-                  Update this Mac
+                  {t("Update this Mac")}
                 </Button>
               )}
             </div>
@@ -306,10 +312,10 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
             <div className="flex flex-wrap items-start gap-3">
               <IconTile icon="server" tone="quiet" />
               <div className="min-w-0 flex-1 basis-56">
-                <p className="leading-5 font-medium">No other machines yet</p>
+                <p className="leading-5 font-medium">{t("No other machines yet")}</p>
                 <p className="mt-0.5 max-w-[56ch] text-[13px] leading-[18px] text-soft">
-                  Add another computer over SSH with the form above. You can then install or update nikothine on it from here.
-                  {history.length > 0 && " Machines you connected to before are listed below."}
+                  {t("Add another computer over SSH with the form above. You can then install or update nikothine on it from here.")}
+                  {history.length > 0 && t(" Machines you connected to before are listed below.")}
                 </p>
               </div>
             </div>
@@ -341,19 +347,19 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         )}
       </ul>
       <p className="mt-3 text-[13px] leading-[18px] text-soft">
-        Stop managing only takes a machine off this list. Nothing changes on the machine.
-        {desktop && " Build IDs are the first 12 characters of the program’s SHA-256, so two machines with the same ID run the same build."}
+        {t("Stop managing only takes a machine off this list. Nothing changes on the machine.")}
+        {desktop && t(" Build IDs are the first 12 characters of the program’s SHA-256, so two machines with the same ID run the same build.")}
       </p>
 
       {history.length > 0 && (
         <>
-          <SectionHeader title="Recent connections" about="Machines you switched to before. Add one to check and update its build here." />
-          <ul className="card overflow-hidden" aria-label="Recent connections">
+          <SectionHeader title={t("Recent connections")} about={t("Machines you switched to before. Add one to check and update its build here.")} />
+          <ul className="card overflow-hidden" aria-label={t("Recent connections")}>
             {history.map(item => (
               <li key={address(item)} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
                 <IconTile icon="server" size="sm" tone="quiet" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{address(item)}</span>
-                <Button size="sm" icon="plus" disabled={locked} onClick={() => add(item)}>Add</Button>
+                <Button size="sm" icon="plus" disabled={locked} onClick={() => add(item)}>{t("Add")}</Button>
               </li>
             ))}
           </ul>
@@ -363,7 +369,7 @@ export function Machines({ select, held = false, asking = false }: { select?: Se
         <details className="mt-7">
           <summary className="flex list-none items-center gap-1.5 text-[13px] font-medium text-soft hover:text-ink [&::-webkit-details-marker]:hidden">
             <Icon name="next" className="size-3.5 shrink-0 motion-safe:transition-transform [[open]>summary>&]:rotate-90" />
-            How adding a machine works
+            {t("How adding a machine works")}
           </summary>
           <div className="mt-3"><FirstSteps /></div>
         </details>
@@ -381,8 +387,11 @@ function LocalPart({ name, part, version }: { name: string; part: Part; version?
         {version && ` ${versionLabel(part.version)}`} · {build(part.installed)}
         {outdated && (
           <>
-            {" "}<span aria-hidden>→</span> available
-            {version ? ` ${versionLabel(part.available_version)} · ` : " "}{build(part.available)}
+            {" "}
+            {rich("{arrow} available {details}", {
+              arrow: <span aria-hidden>→</span>,
+              details: version ? `${versionLabel(part.available_version)} · ${build(part.available)}` : build(part.available),
+            })}
           </>
         )}
       </p>
@@ -418,29 +427,29 @@ function MachineRow({ item, label, report, at, connected, locked, checking, chec
         <div className="min-w-0 flex-1 basis-44">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="min-w-0 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{label}</h3>
-            {connected ? <Badge tone="accent">Connected</Badge> : <Badge tone="neutral">Managed</Badge>}
+            {connected ? <Badge tone="accent">{t("Connected")}</Badge> : <Badge tone="neutral">{t("Managed")}</Badge>}
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-4 text-soft tabular-nums">
             {checkingThis ? (
-              <><Icon name="reload" className="spin-slow size-3" />Checking over SSH…</>
+              <><Icon name="reload" className="spin-slow size-3" />{t("Checking over SSH…")}</>
             ) : report ? (
-              <>{report.os} {report.arch}{at && <> · <Icon name="clock" className="size-3" />Checked at {time(at)}</>}</>
-            ) : desktop ? "Not checked yet. Check reads its build over SSH." : "Not checked yet"}
+              <>{report.os} {report.arch}{at && <> · <Icon name="clock" className="size-3" />{t("Checked at {time}", { time: time(at) })}</>}</>
+            ) : desktop ? t("Not checked yet. Check reads its build over SSH.") : t("Not checked yet")}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <CopyCommand command={sshCommand(item)} label="Copy SSH test" />
+          <CopyCommand command={sshCommand(item)} label={t("Copy SSH test")} />
           {onConnect && !connected && (
-            <Button size="sm" variant="tinted" label={`Connect to ${label}`}
+            <Button size="sm" variant="tinted" label={t("Connect to {machine}", { machine: label })}
               disabled={locked || held || !desktop || (!!report && !report.installed && !report.other_copy)}
               onClick={onConnect}
-              title={!desktop ? "Connecting needs the Mac app" : report && !report.installed && !report.other_copy ? "Install nikothine on this machine first" : "Show this machine’s agents and skills"}>
-              {connecting ? "Connecting…" : "Connect"}
+              title={!desktop ? t("Connecting needs the Mac app") : report && !report.installed && !report.other_copy ? t("Install nikothine on this machine first") : t("Show this machine’s agents and skills")}>
+              {connecting ? t("Connecting…") : t("Connect")}
             </Button>
           )}
           <Button size="sm" icon="reload" disabled={locked || checking || !desktop} onClick={onCheck}
-            title={desktop ? "Read the installed build over SSH" : "Checking needs the Mac app"}>Check</Button>
-          <Button size="sm" variant="ghost" disabled={locked} onClick={onStop} title="Take it off this list. Nothing changes on the machine.">Stop managing</Button>
+            title={desktop ? t("Read the installed build over SSH") : t("Checking needs the Mac app")}>{t("Check")}</Button>
+          <Button size="sm" variant="ghost" disabled={locked} onClick={onStop} title={t("Take it off this list. Nothing changes on the machine.")}>{t("Stop managing")}</Button>
         </div>
       </div>
 
@@ -448,7 +457,7 @@ function MachineRow({ item, label, report, at, connected, locked, checking, chec
         <>
           <dl className="mt-3.5 grid grid-cols-3 divide-x divide-rule overflow-hidden rounded-[10px] bg-field">
             <div className="min-w-0 px-3 py-2.5">
-              <dt className="text-[12px] leading-4 text-soft">Installed</dt>
+              <dt className="text-[12px] leading-4 text-soft">{t("Installed")}</dt>
               <dd className="mt-0.5 text-[13px] leading-5">
                 {report.installed ? (
                   <>
@@ -456,20 +465,20 @@ function MachineRow({ item, label, report, at, connected, locked, checking, chec
                     <span className="block text-[12px] leading-4 tabular-nums text-soft">{build(report.installed)}</span>
                   </>
                 ) : (
-                  <span className="text-soft">None</span>
+                  <span className="text-soft">{t("None")}</span>
                 )}
               </dd>
             </div>
             <div className="min-w-0 px-3 py-2.5">
-              <dt className="text-[12px] leading-4 text-soft">Available</dt>
+              <dt className="text-[12px] leading-4 text-soft">{t("Available")}</dt>
               <dd className="mt-0.5 text-[13px] leading-5 tabular-nums">
-                {report.available ? build(report.available) : <span className="text-soft">None</span>}
+                {report.available ? build(report.available) : <span className="text-soft">{t("None")}</span>}
               </dd>
             </div>
             <div className="min-w-0 px-3 py-2.5">
-              <dt className="text-[12px] leading-4 text-soft">Backup</dt>
+              <dt className="text-[12px] leading-4 text-soft">{t("Backup")}</dt>
               <dd className="mt-0.5 text-[13px] leading-5 tabular-nums">
-                {report.backup ? build(report.backup) : <span className="text-soft">None</span>}
+                {report.backup ? build(report.backup) : <span className="text-soft">{t("None")}</span>}
               </dd>
             </div>
           </dl>
@@ -481,7 +490,7 @@ function MachineRow({ item, label, report, at, connected, locked, checking, chec
           {report.other_copy && (
             <p className="mt-2.5 flex items-start gap-2 rounded-[8px] bg-limited/10 px-2.5 py-2 text-[12px] leading-4 text-limited">
               <Icon name="warning" className="mt-px size-3.5 shrink-0" />
-              <span>Another installation may take precedence. Only <Path>{report.path}</Path> will change.</span>
+              <span>{rich("Another installation may take precedence. Only {path} will change.", { path: <Path>{report.path}</Path> })}</span>
             </p>
           )}
 
@@ -489,12 +498,12 @@ function MachineRow({ item, label, report, at, connected, locked, checking, chec
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {canInstall && (
                 <Button size="sm" disabled={locked} onClick={() => onPreview("install")}>
-                  {report.installed ? "Review update" : "Review installation"}
+                  {report.installed ? t("Review update") : t("Review installation")}
                 </Button>
               )}
-              {canRollback && <Button size="sm" disabled={locked} onClick={() => onPreview("rollback")}>Preview rollback</Button>}
+              {canRollback && <Button size="sm" disabled={locked} onClick={() => onPreview("rollback")}>{t("Preview rollback")}</Button>}
               {canUninstall && (
-                <Button size="sm" variant="danger" disabled={locked} onClick={() => onPreview("uninstall")}>Preview uninstall</Button>
+                <Button size="sm" variant="danger" disabled={locked} onClick={() => onPreview("uninstall")}>{t("Preview uninstall")}</Button>
               )}
             </div>
           )}

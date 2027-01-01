@@ -1,10 +1,11 @@
 import type { AgentId, Edition, Item, Placement, Presence, SourceState } from "./types";
 import type { MarkState } from "./ui";
-import { AGENT } from "./words";
+import { AGENT, plural } from "./words";
 import { storage } from "./storage";
+import { backendText, t } from "./i18n";
 
 export const itemKey = (item: Item) => item.kind === "instructions" ? "instructions" : `skill:${item.name}`;
-export const itemName = (item: Item) => item.kind === "instructions" ? "Shared instructions" : item.name;
+export const itemName = (item: Item) => item.kind === "instructions" ? t("Shared instructions") : item.name;
 export const agents = Object.keys(AGENT).filter((id): id is AgentId => Object.hasOwn(AGENT, id));
 
 /** The per-agent destinations from cloud::library::target and agents::own_folder.
@@ -109,27 +110,27 @@ export function installerManaged(copy?: Presence) {
 }
 
 export function standing(pref: Preference | null, copy: Presence | undefined, state: ReturnType<typeof drift>): Standing {
-  if (pref?.mode === "excluded") return { label: "Excluded", tone: "neutral", mark: "gray", detail: `${pref.date} · ${pref.reason}` };
+  if (pref?.mode === "excluded") return { label: t("Excluded"), tone: "neutral", mark: "gray", detail: `${pref.date} · ${pref.reason}` };
   if (copy?.state === "blocked") {
-    if (installerManaged(copy)) return { label: "Installer-managed", tone: "neutral", mark: "gray" };
-    if (undetected(copy)) return { label: "Not detected", tone: "neutral", mark: "none" };
-    return { label: "Read-only", tone: "limited", mark: "amber", detail: copy.reason };
+    if (installerManaged(copy)) return { label: t("Installer-managed"), tone: "neutral", mark: "gray" };
+    if (undetected(copy)) return { label: t("Not detected"), tone: "neutral", mark: "none" };
+    return { label: t("Read-only"), tone: "limited", mark: "amber", detail: backendText(copy.reason) };
   }
   if (pref?.mode !== "assigned") {
     const detail = copy?.state !== "present" ? undefined
-      : state === "Current" ? "Already matches the Library" : "Different local copy. Library will leave it in place.";
-    return { label: "Not assigned", tone: "neutral", mark: "none", detail };
+      : state === "Current" ? t("Already matches the Library") : t("Different local copy. Library will leave it in place.");
+    return { label: t("Not assigned"), tone: "neutral", mark: "none", detail };
   }
   switch (state) {
-    case "Current": return { label: "Up to date", tone: "loaded", mark: "green" };
-    case "Missing": return { label: "Ready to install", tone: "limited", mark: "amber", write: "install" };
-    case "Update available": return { label: "Update available", tone: "limited", mark: "amber", write: "update" };
+    case "Current": return { label: t("Up to date"), tone: "loaded", mark: "green" };
+    case "Missing": return { label: t("Ready to install"), tone: "limited", mark: "amber", write: "install" };
+    case "Update available": return { label: t("Update available"), tone: "limited", mark: "amber", write: "update" };
     case "Local edits": return {
-      label: "Local edits", tone: "limited", mark: "amber",
-      detail: "Library protects local edits. Keep this version or import it on its own machine.",
+      label: t("Local edits"), tone: "limited", mark: "amber",
+      detail: t("Library protects local edits. Keep this version or import it on its own machine."),
     };
-    case "Unknown": return { label: "Not checked", tone: "neutral", mark: "none" };
-    default: return { label: state, tone: "blocked", mark: "red" };
+    case "Unknown": return { label: t("Not checked"), tone: "neutral", mark: "none" };
+    default: return { label: t("Protected or unavailable"), tone: "blocked", mark: "red" };
   }
 }
 
@@ -155,23 +156,22 @@ export function overview(host: string, edition: Edition, copies: (Presence | und
 
 /** One line for the list of sources. */
 export function overviewText({ assigned, current, behind, edited, blocked, unknown }: Overview): { text: string; tone: Tone } {
-  if (assigned.length === 0) return { text: "No agent assigned", tone: "neutral" };
-  if (unknown) return { text: `${assigned.length} ${assigned.length === 1 ? "agent" : "agents"} assigned`, tone: "neutral" };
-  if (behind.length > 0) return { text: `${behind.length} to install or update`, tone: "limited" };
-  if (edited.length > 0) return { text: `${edited.length} with local edits`, tone: "limited" };
-  if (blocked.length > 0) return { text: assigned.length === 1 ? "Assigned copy unavailable" : `${blocked.length} of ${assigned.length} unavailable`, tone: "neutral" };
-  if (current.length === assigned.length) return { text: "Up to date", tone: "loaded" };
-  return { text: `${current.length} of ${assigned.length} up to date`, tone: "neutral" };
+  if (assigned.length === 0) return { text: t("No agent assigned"), tone: "neutral" };
+  if (unknown) return { text: t("{agents} assigned", { agents: plural(assigned.length, "agent") }), tone: "neutral" };
+  if (behind.length > 0) return { text: t("{count} to install or update", { count: behind.length }), tone: "limited" };
+  if (edited.length > 0) return { text: t("{count} with local edits", { count: edited.length }), tone: "limited" };
+  if (blocked.length > 0) return { text: assigned.length === 1 ? t("Assigned copy unavailable") : t("{count} of {total} unavailable", { count: blocked.length, total: assigned.length }), tone: "neutral" };
+  if (current.length === assigned.length) return { text: t("Up to date"), tone: "loaded" };
+  return { text: t("{count} of {total} up to date", { count: current.length, total: assigned.length }), tone: "neutral" };
 }
 
 /** What a check of GitHub found, in one sentence. */
 export function updatesText(states: SourceState[]): string {
   const changed = states.filter((s) => s.changed).length;
   const failed = states.filter((s) => s.error).length;
-  if (states.length === 0) return "No master copy comes from GitHub.";
-  const parts = [
-    changed === 0 ? "No source changed on GitHub" : `${changed} of ${states.length} ${states.length === 1 ? "source" : "sources"} changed on GitHub`,
-    failed > 0 ? `${failed} could not be checked` : null,
-  ].filter(Boolean);
-  return `${parts.join(". ")}.`;
+  if (states.length === 0) return t("No master copy comes from GitHub.");
+  const first = changed === 0 ? t("No source changed on GitHub") : t("{changed} of {sources} changed on GitHub", { changed, sources: plural(states.length, "source") });
+  return failed > 0
+    ? t("{first}. {next}.", { first, next: t("{count} could not be checked", { count: failed }) })
+    : t("{text}.", { text: first });
 }

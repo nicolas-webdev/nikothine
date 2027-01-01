@@ -103,6 +103,22 @@ export const license = {
   offer: { price: "0", currency: "USD", description: "Free and open source under the MIT license" },
 };
 
+/** The same wording in Japanese. */
+export const licenseJa = {
+  short: "MIT ライセンスで公開している、無料のオープンソースソフトウェアです",
+  kind: "無料・オープンソース",
+  question: "nikothine は無料ですか。",
+  answer:
+    "はい。nikothine は MIT ライセンスで公開している、無料のオープンソースソフトウェアです。ライセンス表示を残せば、商用の仕事を含めて、利用、改変、再配布ができます。",
+};
+
+// English keeps its addresses at the root. Every other language lives under
+// its prefix and reads its own copies of the markdown.
+export const languages = {
+  en: { code: "en", prefix: "", docsDir: "docs", changelogFile: "CHANGELOG.md" },
+  ja: { code: "ja", prefix: "/ja", docsDir: "docs/ja", changelogFile: "CHANGELOG.ja.md" },
+};
+
 export const agents = {
   managed: [
     { name: "Claude Code", home: "~/.claude", skills: "~/.claude/skills", rules: "~/.claude/CLAUDE.md", mcp: "~/.claude.json" },
@@ -152,19 +168,20 @@ export const releaseFiles = [
 ];
 
 // Docs shown in the sidebar, in reading order. Titles here are short labels
-// and stand in while a file is missing.
+// and stand in while a file is missing. Group names and the labels of other
+// languages are in build/locales/.
 export const docGroups = [
-  { title: "Start", docs: [["getting-started", "Getting started"], ["guide", "Guide"]] },
+  { id: "start", docs: [["getting-started", "Getting started"], ["guide", "Guide"]] },
   {
-    title: "Your setup",
+    id: "setup",
     docs: [["skills", "Skills"], ["mcp-servers", "MCP servers"], ["profiles", "Profiles"], ["repair", "Repair"]],
   },
   {
-    title: "Across machines",
+    id: "machines",
     docs: [["sync", "Sync"], ["machines", "Machines"], ["gateway", "Gateway"]],
   },
   {
-    title: "Reference",
+    id: "reference",
     docs: [["cli", "Command line"], ["updates", "Updates"], ["privacy", "Privacy"], ["faq", "FAQ"], ["troubleshooting", "Troubleshooting"]],
   },
 ];
@@ -172,7 +189,7 @@ export const docGroups = [
 export const docSlugs = docGroups.flatMap((g) => g.docs.map(([slug]) => slug));
 
 // Rendered so that links to them work, but kept out of the sidebar.
-export const contributorSlugs = ["architecture", "design", "app-data", "agent-inspection", "releasing"];
+export const contributorSlugs = ["architecture", "design", "app-data", "agent-inspection", "releasing", "localization"];
 
 export const screenshots = ["home", "skills", "skill", "mcp", "profiles", "sync", "repair", "discover", "gateway", "dashboard"];
 

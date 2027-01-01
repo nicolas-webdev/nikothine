@@ -91,6 +91,12 @@ awk -v h="## [$version]" '
   inside { print }' CHANGELOG.md | sed '/./,$!d' > "$work/body"
 grep -q '[^[:space:]]' "$work/body" || fail "CHANGELOG.md has no notes under '## [$version]'."
 {
+  # Pin translated notes to this tag so older releases still open the right file.
+  for translation in CHANGELOG.*.md; do
+    [ -f "$translation" ] || continue
+    title=$(sed -n '1s/^# //p' "$translation")
+    printf '[%s](%s/blob/%s/%s)\n\n' "$title" "$repository" "$tag" "$translation"
+  done
   cat "$work/body"
   cat <<EOF
 

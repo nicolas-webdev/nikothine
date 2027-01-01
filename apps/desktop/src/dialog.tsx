@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { useMachine } from "./api";
 import { address } from "./machines";
@@ -44,19 +45,19 @@ export function Dialog(props: {
       <header className={`flex gap-3 px-6 pt-5 pb-1 ${props.tile ? "items-center pb-2" : "items-start"}`}>
         {props.tile}
         <div className="min-w-0 flex-1">
-          <h2 ref={heading} tabIndex={-1} id={title} className="outline-none text-[20px] leading-7 font-bold tracking-[-0.018em] [overflow-wrap:anywhere]">
+          <h2 ref={heading} tabIndex={-1} id={title} className="outline-none text-[20px] leading-7 font-bold tracking-[-0.018em] text-balance [overflow-wrap:anywhere]">
             {props.title}
           </h2>
           {destination && !props.local && (
-            <p className="mt-0.5 text-[12px] text-soft [overflow-wrap:anywhere]">On {address(destination)} over SSH</p>
+            <p className="mt-0.5 text-[12px] text-soft [overflow-wrap:anywhere]">{t("On {machine} over SSH", { machine: address(destination) })}</p>
           )}
         </div>
-        <Tool icon="close" label="Close" onClick={() => frame.current?.close()} className="-mt-1 -mr-2" />
+        <Tool icon="close" label={t("Close")} onClick={() => frame.current?.close()} className="-mt-1 -mr-2" />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-6">{props.children}</div>
       <footer className="flex min-h-16 items-center gap-2 border-t border-rule bg-ground px-6 py-3">
         <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-soft">{props.note}</p>
-        <Button onClick={() => frame.current?.close()}>{props.cancelLabel ?? "Cancel"}</Button>
+        <Button onClick={() => frame.current?.close()}>{props.cancelLabel ?? t("Cancel")}</Button>
         <Button
           main={!props.destructive}
           variant={props.destructive ? "danger" : undefined}

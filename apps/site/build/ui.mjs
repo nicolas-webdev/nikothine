@@ -43,20 +43,20 @@ export function logo(assets) {
   return `<span class="logo"><img class="only-light" src="/logo.svg" width="${width}" height="${height}" alt="${site.name}"><img class="only-dark" src="/logo-dark.svg" width="${width}" height="${height}" alt="${site.name}"></span>`;
 }
 
-export function command(cmd, label = "Copy install command") {
+export function command(cmd, label) {
   return `<div class="cmd"><span class="cmd-prompt" aria-hidden="true">$</span><code>${esc(cmd).replace(/([^/:])\/(?=\w)/g, "$1/<wbr>")}</code><button type="button" class="cmd-copy" data-copy="${esc(cmd)}" aria-label="${esc(label)}" hidden>${icon("copy", "i i-copy")}${icon("check", "i i-done")}</button></div>`;
 }
 
 // Browsers do not reliably say which chip a Mac has, so this leads to the choice.
-export const macButton = (cls = "") => `<a class="btn btn-primary ${cls}" href="/download">${icon("download")}Download for Mac</a>`;
+export const macButton = (ctx, cls = "") => `<a class="btn btn-primary ${cls}" href="${ctx.href("/download")}">${icon("download")}${ctx.t.ui.downloadMac}</a>`;
 
-export const starLink = (cls = "btn-s") =>
-  `<a class="btn btn-quiet star ${cls}" href="${site.repo}" aria-label="Star ${site.name} on GitHub">${github}<span>Star</span>${icon("star", "i i-star")}</a>`;
+export const starLink = (t, cls = "btn-s") =>
+  `<a class="btn btn-quiet star ${cls}" href="${site.repo}" aria-label="${t.chrome.starLabel}">${github}<span>${t.chrome.star}</span>${icon("star", "i i-star")}</a>`;
 
 const vercel = '<svg class="i i-vercel" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 3 23 21H1Z"/></svg>';
 
 /** Drawn here, because the site loads no images from other origins. */
-export const deployButton = (cls = "") =>
-  `<a class="btn btn-deploy ${cls}" href="${esc(site.deployGateway)}" rel="noopener">${vercel}Deploy with Vercel</a>`;
+export const deployButton = (label, cls = "") =>
+  `<a class="btn btn-deploy ${cls}" href="${esc(site.deployGateway)}" rel="noopener">${vercel}${label}</a>`;
 
 export const more = (href, text) => `<a class="more" href="${href}">${text}${icon("arrow")}</a>`;

@@ -4,6 +4,7 @@ import type { Data } from "../app";
 import { AddServerDialog } from "../add-server";
 import { serversOf, serversToAdd, skillStates, skillsToAdd } from "../agent-summary";
 import { useMachine } from "../api";
+import { backendText, t } from "../i18n";
 import type { Candidate } from "../discover";
 import { candidateOf } from "../mcp-list";
 import { actionable } from "../nav";
@@ -44,8 +45,8 @@ function toneOf(issues: Data["issues"]): Tone | null {
 }
 
 /** What the list holds, from the scan itself. Tokens are summed only when every agent reported one. */
-function overview(scan: Scan, instructions: Instructions | null): string {
-  if (!scan.agents.length) return "No supported coding agent found. nikothine manages Claude Code, Codex, Grok Build, OpenCode, Antigravity and fx.";
+function overview(scan: Scan, instructions: Instructions | null) {
+  if (!scan.agents.length) return t("No supported coding agent found. nikothine manages Claude Code, Codex, Grok Build, OpenCode, Antigravity and fx.");
   const known = scan.agents.flatMap((agent) => {
     const count = instructions?.agents.find((a) => a.agent === agent.id)?.tokens;
     return count === undefined ? [] : [count];
@@ -56,8 +57,11 @@ function overview(scan: Scan, instructions: Instructions | null): string {
   const tokens =
     known.length === 0
       ? null
-      : `${span} instruction tokens per session${known.length === scan.agents.length ? "" : ` (${known.length} of ${scan.agents.length} agents)`}`;
-  return [plural(scan.agents.length, "agent"), plural(scan.skills.length, "skill"), tokens].filter(Boolean).join(" · ");
+      : known.length === scan.agents.length
+        ? t("{span} instruction tokens per session", { span })
+        : t("{span} instruction tokens per session ({known} of {total} agents)", { span, known: String(known.length), total: String(scan.agents.length) });
+  const total = [plural(scan.agents.length, "agent"), plural(scan.skills.length, "skill")].join(" · ");
+  return tokens ? <>{total} · <span className="inline-block">{tokens}</span></> : total;
 }
 
 const goDiscover = () => (location.hash = link(["discover"]));
@@ -72,9 +76,9 @@ export function Agents({ scan, issues, instructions, home }: Data) {
     <div className="mx-auto w-full max-w-[920px]">
       <Title
         about={overview(scan, instructions)}
-        aside={<Button icon="compass" onClick={goDiscover}>Find skills and servers</Button>}
+        aside={<Button icon="compass" onClick={goDiscover}>{t("Find skills and servers")}</Button>}
       >
-        Agents
+        {t("Agents")}
       </Title>
       {appsFirst && <CodingApps className="mb-5" all={asked} scan={scan} providers={inspection.result?.data.providers} />}
       <ul className="card empty:hidden">
@@ -98,16 +102,16 @@ export function Agents({ scan, issues, instructions, home }: Data) {
                   </span>
                 </span>
                 <div className="col-span-2 col-start-2 row-start-2 grid grid-cols-[auto_auto_auto_auto] justify-start gap-x-6 @min-[640px]:contents">
-                  <Stat value={number(loaded)} label={loaded === 1 ? "skill loaded" : "skills loaded"} />
-                  <Stat value={incomplete ? (servers.length ? `${number(servers.length)}+` : "Unknown") : number(servers.length)} label={servers.length === 1 ? "MCP server" : "MCP servers"} quiet={incomplete} />
+                  <Stat value={number(loaded)} label={loaded === 1 ? t("skill loaded") : t("skills loaded")} />
+                  <Stat value={incomplete ? (servers.length ? `${number(servers.length)}+` : t("Unknown")) : number(servers.length)} label={servers.length === 1 ? t("{protocol} server", { protocol: "MCP" }) : t("MCP servers")} quiet={incomplete} />
                   <Stat
-                    value={tokens === undefined ? "Unknown" : number(tokens)}
-                    label="instruction tokens"
+                    value={tokens === undefined ? t("Unknown") : number(tokens)}
+                    label={t("instruction tokens")}
                     quiet={tokens === undefined}
                   />
                   <Stat
-                    value={unknown ? "Unknown" : number(own.length)}
-                    label={own.length === 1 ? "open problem" : "open problems"}
+                    value={unknown ? t("Unknown") : number(own.length)}
+                    label={own.length === 1 ? t("Open problem").toLowerCase() : t("open problems")}
                     tone={unknown ? null : toneOf(own)}
                     quiet={unknown}
                   />
@@ -150,16 +154,16 @@ function Unsupported({ others }: { others: Scan["unsupported"] }) {
   const one = names.length === 1;
   return (
     <section
-      aria-label="Other agents on this machine"
+      aria-label={t("Other agents on this machine")}
       className="mt-4 flex items-start gap-3 panel px-4 py-3.5"
     >
       <Icon name="info" className="mt-0.5 size-4 shrink-0 text-soft" />
       <div className="min-w-0">
-        <h2 className="text-[15px] leading-5 font-semibold">Other agents</h2>
+        <h2 className="text-[15px] leading-5 font-semibold">{t("Other agents")}</h2>
         <p className="mt-0.5 text-[13px] leading-[18px] text-soft">
           {one
-            ? `${names[0]} is on this machine too. nikothine cannot read it yet.`
-            : `${list(names)} are on this machine too. nikothine cannot read them yet.`}
+            ? t("{name} is on this machine too. nikothine cannot read it yet.", { name: names[0]! })
+            : t("{names} are on this machine too. nikothine cannot read them yet.", { names: list(names) })}
         </p>
       </div>
     </section>
@@ -175,14 +179,14 @@ export function AgentPage(data: Data & { id: string }) {
     return (
       <div className="mx-auto w-full max-w-[920px]">
         <Notice
-          title="This agent is not on this machine"
+          title={t("This agent is not on this machine")}
           action={
             <a className="font-medium text-accent hover:underline" href={link(["agents"])}>
-              Show all agents
+              {t("Show all agents")}
             </a>
           }
         >
-          nikothine did not find it in the last scan.
+          {t("nikothine did not find it in the last scan.")}
         </Notice>
       </div>
     );
@@ -209,7 +213,7 @@ export function AgentPage(data: Data & { id: string }) {
     <div className="mx-auto w-full max-w-[920px]">
       <a href={link(["agents"])} className="mb-3 inline-flex items-center gap-1 rounded-[6px] text-[12px] leading-4 font-medium text-soft transition-colors hover:text-ink">
         <Icon name="back" className="size-3.5" />
-        All agents
+        {t("All agents")}
       </a>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <AgentTile id={agent.id} size="xl" />
@@ -220,23 +224,23 @@ export function AgentPage(data: Data & { id: string }) {
           </p>
         </div>
       </header>
-      {agent.note && <p className="mt-4 max-w-[70ch] text-[13px] leading-5 text-limited">{agent.note}.</p>}
+      {agent.note && <p className="mt-4 max-w-[70ch] text-[13px] leading-5 text-limited">{t("{note}.", { note: backendText(agent.note) })}</p>}
 
       <section aria-labelledby="health" className="mt-5">
-        <h2 id="health" className="sr-only">Does it work</h2>
+        <h2 id="health" className="sr-only">{t("Does it work")}</h2>
         {own.length > 0 ? (
           <div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
               <p className="min-w-0 flex-1 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
-                {plural(own.length, "problem")} in {agent.name}
+                {t("{problems} in {agent}", { problems: plural(own.length, "problem"), agent: agent.name })}
                 <span className="block text-[13px] leading-[18px] font-normal tracking-normal text-soft">
                   {blocking
-                    ? `${number(blocking)} ${blocking === 1 ? "stops a skill" : "stop skills"} from working. The others limit what it can do.`
-                    : "Its skills still load, but some do less than they should."}
+                    ? t(blocking === 1 ? "{count} stops a skill from working. The others limit what it can do." : "{count} stop skills from working. The others limit what it can do.", { count: number(blocking) })
+                    : t("Its skills still load, but some do less than they should.")}
                 </span>
               </p>
               <Button main size="sm" icon="repair" onClick={() => (location.hash = link(["repair", own[0]!.key]))}>
-                {own.length === 1 ? "Repair it" : "Start with the first"}
+                {own.length === 1 ? t("Repair it") : t("Start with the first")}
               </Button>
             </div>
             <IssueRows issues={own} />
@@ -245,50 +249,50 @@ export function AgentPage(data: Data & { id: string }) {
           <p className="flex items-start gap-2.5 panel px-4 py-3.5 text-[13px] leading-5">
             <Icon name={unknown ? "warning" : "checkCircle"} className={`mt-0.5 size-[18px] shrink-0 ${unknown ? "text-limited" : "text-loaded"}`} />
             <span>
-              <b className="block font-semibold">{unknown ? "No problems found so far" : "No open problems"}</b>
+              <b className="block font-semibold">{unknown ? t("No problems found so far") : t("No open problems")}</b>
               <span className="text-soft">
                 {unknown
-                  ? "Some settings files could not be read, so problems may be missing."
+                  ? t("Some settings files could not be read, so problems may be missing.")
                   : warnings
-                    ? "There is nothing for you to fix."
-                    : `nikothine found nothing that stops or limits ${agent.name}. It knows only the problems it has rules for.`}
+                    ? t("There is nothing for you to fix.")
+                    : t("nikothine found nothing that stops or limits {agent}. It knows only the problems it has rules for.", { agent: agent.name })}
               </span>
             </span>
           </p>
         )}
         {warnings > 0 && (
           <a href={link(["repair"])} className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-[7px] px-1 text-[13px] font-medium text-soft hover:text-ink">
-            {plural(warnings, "warning")} for skill authors
+            {t("{warnings} for skill authors", { warnings: plural(warnings, "warning") })}
             <Icon name="next" className="size-3" />
           </a>
         )}
       </section>
 
-      <Heading>What it has</Heading>
-      <section aria-label={`What ${agent.name} has`} className="grid grid-cols-1 gap-2.5 @min-[560px]:grid-cols-3">
+      <Heading>{t("What it has")}</Heading>
+      <section aria-label={t("What {agent} has", { agent: agent.name })} className="grid grid-cols-1 gap-2.5 @min-[560px]:grid-cols-3">
         <Tile
           href={link(["skills"], { agent: agent.id })}
           icon="skills"
           value={number(loaded.length)}
-          label={loaded.length === 1 ? "Skill loaded" : "Skills loaded"}
-          detail={limited || states.gray ? [limited && `${number(limited)} limited or blocked`, states.gray && `${number(states.gray)} off`].filter(Boolean).join(" · ") : "All of them work"}
+          label={loaded.length === 1 ? t("Skill loaded") : t("Skills loaded")}
+          detail={limited || states.gray ? [limited && t("{count} limited or blocked", { count: number(limited) }), states.gray && t("{count} off", { count: number(states.gray) })].filter(Boolean).join(" · ") : t("All of them work")}
           tone={states.red ? "red" : states.amber ? "amber" : null}
         />
         <Tile
           href={link(["mcp", agent.id])}
           icon="mcp"
-          value={incomplete && !servers.length ? "Unknown" : number(servers.length)}
+          value={incomplete && !servers.length ? t("Unknown") : number(servers.length)}
           quiet={incomplete && !servers.length}
-          label="MCP servers"
-          detail={servers.length ? `${number(on)} on${servers.length - on ? ` · ${number(servers.length - on)} off or unknown` : ""}` : "None set up yet"}
+          label={t("MCP servers")}
+          detail={servers.length ? `${t("{count} on", { count: number(on) })}${servers.length - on ? ` · ${t("{count} off or unknown", { count: number(servers.length - on) })}` : ""}` : t("None set up yet")}
         />
         <Tile
           href={link(["instructions"])}
           icon="instructions"
-          value={tokens === undefined ? "Unknown" : number(tokens)}
+          value={tokens === undefined ? t("Unknown") : number(tokens)}
           quiet={tokens === undefined}
-          label="Instruction tokens"
-          detail={files === undefined ? "The files could not be read" : files === 0 ? "It reads no instruction file" : `Read before you type, from ${plural(files, "file")}`}
+          label={t("Instruction tokens")}
+          detail={files === undefined ? t("The files could not be read") : files === 0 ? t("It reads no instruction file") : t("Read before you type, from {files}", { files: plural(files, "file") })}
         />
       </section>
       {servers.length > 0 && (
@@ -297,28 +301,28 @@ export function AgentPage(data: Data & { id: string }) {
             <span key={server.name} className="inline-flex items-center gap-1.5">
               <Mark state={on === null ? "amber" : on ? "green" : "gray"} className="size-2" />
               {server.name}
-              <span className="sr-only">{on === null ? "unknown" : on ? "on" : "off"}</span>
+              <span className="sr-only">{on === null ? t("unknown") : on ? t("on") : t("off")}</span>
             </span>
           ))}
         </p>
       )}
 
-      <Heading aside={<a href={link(["discover"])} className="font-medium text-accent hover:underline">Open Discover</a>}>What you can add</Heading>
+      <Heading aside={<a href={link(["discover"])} className="font-medium text-accent hover:underline">{t("Open Discover")}</a>}>{t("What you can add")}</Heading>
       <div className="grid grid-cols-1 gap-2.5 @min-[560px]:grid-cols-2">
-        <Task href={link(["discover", "skills"])} icon="skills" title="Find a skill" about={`Search skills.sh, read the skill, and install it in ${agent.name}`} />
-        <Task href={link(["discover", "servers"])} icon="mcp" title="Connect an MCP server" about="Search the official registry, or paste the setup from its documentation" />
+        <Task href={link(["discover", "skills"])} icon="skills" title={t("Find a skill")} about={t("Search skills.sh, read the skill, and install it in {agent}", { agent: agent.name })} />
+        <Task href={link(["discover", "servers"])} icon="mcp" title={t("Connect an MCP server")} about={t("Search the official registry, or paste the setup from its documentation")} />
       </div>
       {addable.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-1.5 text-[13px] leading-5 font-semibold">Servers your other agents have</h3>
+          <h3 className="mb-1.5 text-[13px] leading-5 font-semibold">{t("Servers your other agents have")}</h3>
           <ul className="card">
             {addable.map(({ server, candidate }) => (
               <li key={server.name} className="flex min-h-11 items-center gap-3 px-3.5 py-1.5">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] leading-5 font-medium">{server.name}</span>
-                  <span className="block text-[12px] leading-4 text-soft">In {list([...new Set(server.places.map((p) => AGENT[p.agent]))])}</span>
+                  <span className="block text-[12px] leading-4 text-soft">{t("In {agents}", { agents: list([...new Set(server.places.map((p) => AGENT[p.agent]))]) })}</span>
                 </span>
-                <Button size="sm" variant="tinted" icon="plus" title={`Add ${server.name} to ${agent.name}, after a preview`} onClick={() => setAdding(candidate)}>Add…</Button>
+                <Button size="sm" variant="tinted" icon="plus" title={t("Add {server} to {agent}, after a preview", { server: server.name, agent: agent.name })} onClick={() => setAdding(candidate)}>{t("Add…")}</Button>
               </li>
             ))}
           </ul>
@@ -326,9 +330,11 @@ export function AgentPage(data: Data & { id: string }) {
       )}
       {skills.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-1 text-[13px] leading-5 font-semibold">Skills your other agents load</h3>
+          <h3 className="mb-1 text-[13px] leading-5 font-semibold">{t("Skills your other agents load")}</h3>
           <p className="mb-2 text-[13px] leading-[18px] text-soft">
-            {agent.name} does not have {skills.length === 1 ? "this one" : `these ${number(skills.length)}`}. Open a skill to add it.
+            {skills.length === 1
+              ? t("{agent} does not have this one. Open a skill to add it.", { agent: agent.name })
+              : t("{agent} does not have these {count}. Open a skill to add it.", { agent: agent.name, count: number(skills.length) })}
           </p>
           <ul className="flex flex-wrap gap-1.5">
             {skills.slice(0, 12).map((name) => (
@@ -338,20 +344,20 @@ export function AgentPage(data: Data & { id: string }) {
                 </a>
               </li>
             ))}
-            {skills.length > 12 && <li className="self-center px-1 text-[12px] text-soft">and {number(skills.length - 12)} more</li>}
+            {skills.length > 12 && <li className="self-center px-1 text-[12px] text-soft">{t("and {count} more", { count: number(skills.length - 12) })}</li>}
           </ul>
         </div>
       )}
 
-      <Heading aside={<span className="pr-3.5">Skills loaded</span>}>Folders, in reading order</Heading>
+      <Heading aside={<span className="pr-3.5">{t("Skills loaded")}</span>}>{t("Folders, in reading order")}</Heading>
       <div className="card overflow-hidden">
         <table className="w-full text-left">
           <thead className="sr-only">
             <tr>
-              <th scope="col">Order</th>
-              <th scope="col">Folder</th>
-              <th scope="col">Source</th>
-              <th scope="col">Skills loaded</th>
+              <th scope="col">{t("Order")}</th>
+              <th scope="col">{t("Folder")}</th>
+              <th scope="col">{t("Source")}</th>
+              <th scope="col">{t("Skills loaded")}</th>
             </tr>
           </thead>
           <tbody>
@@ -376,7 +382,7 @@ export function AgentPage(data: Data & { id: string }) {
             {agent.roots.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-3.5 py-3 text-[13px] text-soft">
-                  It reads no folder.
+                  {t("It reads no folder.")}
                 </td>
               </tr>
             )}
@@ -385,8 +391,8 @@ export function AgentPage(data: Data & { id: string }) {
       </div>
 
       <footer className="mt-5 space-y-1 text-[12px] leading-4 text-soft">
-        {usage && <p>Use counts: {countNote(usage, agent.id).toLowerCase()}.</p>}
-        <p>Instruction tokens are rough: one for every four bytes.</p>
+        {usage && <p>{t("Use counts: {note}.", { note: countNote(usage, agent.id).toLowerCase() })}</p>}
+        <p>{t("Instruction tokens are rough: one for every four bytes.")}</p>
       </footer>
       {adding && <AddServerDialog data={data} start={[agent.id]} choice={{ candidate: adding, about: null }} remote={destination !== null} close={() => setAdding(null)} />}
     </div>

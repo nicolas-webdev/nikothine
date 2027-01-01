@@ -3,6 +3,7 @@ mod activity;
 mod agent_inspection;
 mod app_data;
 mod commands;
+mod language;
 mod menu_bar;
 mod monitor;
 mod self_update;
@@ -72,6 +73,7 @@ fn main() {
             about::open_about_link,
             commands::run_in_terminal,
             commands::open_agent,
+            menu_bar::set_language,
             menu_bar::show_status,
             menu_bar::take_install_link,
             menu_bar::set_profile_menu,

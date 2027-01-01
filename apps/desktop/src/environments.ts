@@ -7,6 +7,12 @@ import { chooseSwitches, planSwitches, serverSlots, type Choice } from "./server
 import type { AgentId, Destination, Document, Edition, Environment, HomeScan, Preview, Profile, Receipt, Request, Scan } from "./types";
 import { AGENT } from "./words";
 import { storage } from "./storage";
+import { t } from "./i18n";
+
+/** The drift states that stop a copy. The values themselves are identifiers. */
+const STANDING = {
+  Unknown: t("Unknown"), "Protected or unavailable": t("Protected or unavailable"), "Local edits": t("Local edits"),
+};
 
 export type SkillSetting = { agent: AgentId; skill: string; on: boolean };
 export type Setup = {
@@ -41,7 +47,7 @@ export function elsewhere(local: AgentId[], source: { agent: AgentId }[], hosts:
 }
 
 export function switches(scan: Scan, host: string, saved: Setup, agents: AgentId[]) {
-  if (scan.problems.length) throw new Error("Resolve the incomplete scan before reviewing changes.");
+  if (scan.problems.length) throw new Error(t("Resolve the incomplete scan before reviewing changes."));
   const skipped: string[] = [];
   const held = parseKept(storage.getItem(keptStore(host)));
   const skills: Environment["skills"] = [];
@@ -50,10 +56,10 @@ export function switches(scan: Scan, host: string, saved: Setup, agents: AgentId
     if (!agents.includes(agent)) continue;
     const cell = scan.skills.find(s => s.name === skill)?.cells.find(c => c.agent === agent);
     const label = AGENT[agent] + " · " + skill;
-    if (!cell?.entries.length) skipped.push(label + " · missing");
-    else if (cell.switch.state === "none") skipped.push(label + " · read only");
+    if (!cell?.entries.length) skipped.push(t("{item} · missing", { item: label }));
+    else if (cell.switch.state === "none") skipped.push(t("{item} · read only", { item: label }));
     else if ((cell.switch.state === "on") !== on) {
-      if (libraryExclusions(host, skill).includes(agent) || held.some(h => h.kind === "skill" && h.name === skill)) skipped.push(label + " · kept separate");
+      if (libraryExclusions(host, skill).includes(agent) || held.some(h => h.kind === "skill" && h.name === skill)) skipped.push(t("{item} · kept separate", { item: label }));
       else skills.push({ do: "switch", ...pick });
     }
   }
@@ -62,7 +68,7 @@ export function switches(scan: Scan, host: string, saved: Setup, agents: AgentId
   for (const item of plan.unavailable) skipped.push(AGENT[item.agent] + " · " + item.name + " · " + item.reason);
   const servers = plan.actions.filter(action => {
     if (!held.some(h => h.kind === "server" && h.name.toLowerCase() === action.name.toLowerCase())) return true;
-    skipped.push(AGENT[action.agent] + " · " + action.name + " · kept separate");
+    skipped.push(t("{item} · kept separate", { item: AGENT[action.agent] + " · " + action.name }));
     return false;
   });
   return { skills, servers, skipped };
@@ -76,7 +82,7 @@ export type Target = {
 export async function remoteTarget(session: number, destination: Destination): Promise<Target> {
   const ask = <T>(request: Request, command = "setup_peer") => invoke<T>(command, { session, destination, request });
   const { scan, environments } = await ask<HomeScan>({ op: "scan" });
-  if (!environments) throw new Error(`Update nikothine on ${address(destination)} before applying a snapshot there.`);
+  if (!environments) throw new Error(t("Update nikothine on {machine} before applying a snapshot there.", { machine: address(destination) }));
   return {
     host: address(destination), scan,
     check: places => ask({ op: "library_check", places }, "read_peer"),
@@ -99,7 +105,7 @@ export async function prepare(api: Api, target: Target, saved: Setup, agents: Ag
     if (!agents.includes(place.agent)) return false;
     const item = place.item;
     if (item.kind === "skill" && held.some(h => h.kind === "skill" && h.name === item.name)) {
-      skipped.push(AGENT[place.agent] + " · " + item.name + " · kept separate");
+      skipped.push(t("{item} · kept separate", { item: AGENT[place.agent] + " · " + item.name }));
       return false;
     }
     return true;
@@ -116,13 +122,14 @@ export async function prepare(api: Api, target: Target, saved: Setup, agents: Ag
     if (state === "Current") continue;
     const now = latest.get(itemKey(item));
     if (now !== digest) {
-      skipped.push(AGENT[agent] + " · " + itemName(item) + (now === undefined
-        ? " · no longer in the Library"
-        : " · the Library version changed after this snapshot was saved, and snapshots keep no files. Update it from the Library."));
+      const label = AGENT[agent] + " · " + itemName(item);
+      skipped.push(now === undefined
+        ? t("{item} · no longer in the Library", { item: label })
+        : t("{item} · the Library version changed after this snapshot was saved, and snapshots keep no files. Update it from the Library.", { item: label }));
       continue;
     }
     if (state !== "Missing" && state !== "Update available") {
-      skipped.push(AGENT[agent] + " · " + itemName(item) + " · " + state);
+      skipped.push(AGENT[agent] + " · " + itemName(item) + " · " + STANDING[state]);
       continue;
     }
     const document = await api.library<Document>({ op: "read", item });
@@ -160,14 +167,15 @@ export async function libraryBehind(host: string, check: Api["checkLibrary"], ma
 /** What to pick when the current switches would be applied to the machine they come from. */
 export function insteadOfCurrent(here: string, has: { agents: number; snapshots: number; profiles: number; sets: number; peers: number }) {
   const picks = [
-    has.snapshots && "a saved snapshot",
-    has.agents > 1 && "an agent to match",
-    has.profiles && "a profile",
-    has.sets && "a server set",
-    has.peers && "another machine under Apply to",
+    has.snapshots && t("a saved snapshot"),
+    has.agents > 1 && t("an agent to match"),
+    has.profiles && t("a profile"),
+    has.sets && t("a server set"),
+    has.peers && t("another machine under Apply to"),
   ].filter((p): p is string => !!p);
-  const start = `These switches are already in place on ${here}, so there is nothing to change.`;
-  if (!picks.length) return `${start} Save a snapshot now to come back to this state later.`;
-  const last = picks.pop();
-  return `${start} Choose ${picks.length ? `${picks.join(", ")} or ${last}` : last} instead.`;
+  const start = t("These switches are already in place on {machine}, so there is nothing to change.", { machine: here });
+  if (!picks.length) return t("{start} Save a snapshot now to come back to this state later.", { start });
+  const last = picks.pop()!;
+  const choice = picks.length ? t("{options} or {last}", { options: picks.join(t(", ")), last }) : last;
+  return t("{start} Choose {choice} instead.", { start, choice });
 }

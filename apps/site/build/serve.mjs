@@ -22,6 +22,7 @@ const TYPES = {
   ".gif": "image/gif",
   ".ico": "image/x-icon",
   ".mp4": "video/mp4",
+  ".vtt": "text/vtt; charset=utf-8",
 };
 
 export function serve(dir, port, { clients, base = site.base } = {}) {

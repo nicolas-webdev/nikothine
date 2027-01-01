@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Component, type ReactNode } from "react";
 import { Button, EmptyState, Title } from "./ui";
 
@@ -16,14 +17,14 @@ export class ScreenBoundary extends Component<{ title: string; children: ReactNo
         <Title>{this.props.title}</Title>
         <EmptyState
           art="error"
-          title="This screen hit a problem"
+          title={t("This screen hit a problem")}
           actions={
             <Button main icon="reload" onClick={() => this.setState({ error: null })}>
-              Try again
+              {t("Try again")}
             </Button>
           }
         >
-          Your agent files were not changed. If this keeps happening, include these details when you report the issue.
+          {t("Your agent files were not changed. If this keeps happening, include these details when you report the issue.")}
           <code className="mt-2 block rounded-[6px] bg-field px-2 py-1.5 font-mono text-[11px] text-soft [overflow-wrap:anywhere]">
             {this.state.error.message}
           </code>

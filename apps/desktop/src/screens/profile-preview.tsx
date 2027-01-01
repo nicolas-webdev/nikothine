@@ -1,11 +1,14 @@
+import { composing } from "../keyboard";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon, Tool } from "../ui";
 import { list, number } from "../words";
+import { backendText, t } from "../i18n";
 
 export function ProfileFilter({ label, placeholder = label, value, onChange }: { label: string; placeholder?: string; value: string; onChange(text: string): void }) {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
+      if (composing(e)) return;
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       if (!(e.target instanceof Element) || e.target.closest("input, textarea, select, [contenteditable]")) return;
       if (e.target.closest("dialog") !== field.current?.closest("dialog")) return;
@@ -24,10 +27,11 @@ export function ProfileFilter({ label, placeholder = label, value, onChange }: {
         aria-label={label}
         aria-keyshortcuts="/"
         placeholder={placeholder}
-        title="Press / to filter"
+        title={t("Press / to filter")}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          if (composing(e.nativeEvent)) return;
           if (e.key === "Escape" && value) {
             e.preventDefault();
             onChange("");
@@ -36,7 +40,7 @@ export function ProfileFilter({ label, placeholder = label, value, onChange }: {
         className="quiet-input w-full pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
-        <Tool icon="close" label="Clear filter" iconClassName="size-3.5" className="absolute top-1/2 right-0.5 -translate-y-1/2"
+        <Tool icon="close" label={t("Clear filter")} iconClassName="size-3.5" className="absolute top-1/2 right-0.5 -translate-y-1/2"
           onClick={() => { onChange(""); field.current?.focus(); }} />
       )}
     </div>
@@ -63,10 +67,10 @@ export function useLook<T>(ask: () => Promise<T>, key: unknown): Look<T> {
 }
 
 export function Failure({ look }: { look: Look<unknown> }) {
-  if (look === null) return <p className="mt-3 text-soft">Looking…</p>;
+  if (look === null) return <p className="mt-3 text-soft">{t("Looking…")}</p>;
   return "error" in look ? (
     <p role="alert" className="mt-3 text-limited">
-      nikothine cannot do this: {look.error}.
+      {t("nikothine cannot do this: {error}.", { error: backendText(look.error) })}
     </p>
   ) : null;
 }
@@ -77,7 +81,7 @@ export function Bullets({ children }: { children: ReactNode }) {
 
 /** Long lists of names are cut, because a profile can hold hundreds. */
 export function some(names: string[]): string {
-  return names.length > 8 ? `${names.slice(0, 6).join(", ")} and ${number(names.length - 6)} more` : list(names);
+  return names.length > 8 ? t("{names} and {count} more", { names: names.slice(0, 6).join(t(", ")), count: number(names.length - 6) }) : list(names);
 }
 
 export const LABEL = "mb-1.5 block text-[12px] leading-4 font-medium text-soft";

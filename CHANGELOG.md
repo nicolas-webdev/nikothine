@@ -2,10 +2,19 @@
 
 Notable changes to nikothine. The app, the command-line tool and the gateway share one version.
 
+English · [日本語](CHANGELOG.ja.md)
+
 ## [Unreleased]
+
+### Added
+
+- Use the macOS app in Japanese. Choose Follow macOS, English or 日本語 at first launch or in Settings → Appearance. The choice stays on this Mac.
+- Menus, notifications, search, change previews and repair explanations follow the display language. Agent settings, commands and file contents stay as they are.
+- The gateway dashboard, [website](https://nicolas-webdev.github.io/nikothine/ja/), [documentation](https://nicolas-webdev.github.io/nikothine/ja/docs) and GitHub README are available in Japanese.
 
 ### Fixed
 
+- Confirming or canceling text conversion with a Japanese input method no longer saves a profile early or clears a search.
 - Deploying the gateway to Vercel no longer fails on repository files that Vercel leaves out of the upload.
 
 ## [1.0.0] - 2027-01-01

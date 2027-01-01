@@ -1,3 +1,4 @@
+import { composing } from "../keyboard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachine } from "../api";
 import type { Data } from "../app";
@@ -15,6 +16,7 @@ import type { Profile } from "../types";
 import { Button, Segmented, Title } from "../ui";
 import { AGENT, list, number, order, plural } from "../words";
 import { HELP, LABEL, ProfileFilter } from "./profile-preview";
+import { backendText, rich, t } from "../i18n";
 
 type Decision = "reset" | "discard" | "review" | "copy";
 
@@ -55,7 +57,7 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
     }));
     const agents = scan.agents.map((a) => ({
       key: `agent:${a.id}`,
-      title: `Loaded in ${a.name}`,
+      title: t("Loaded in {agent}", { agent: a.name }),
       skills: [...loadedSkills(scan, a.id)],
     }));
     const from = [...new Set([...sources.values()].flat())].sort((a, b) => order(a, b));
@@ -64,7 +66,7 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
       title: source,
       skills: [...sources].filter(([, all]) => all.includes(source)).map(([skill]) => skill),
     }));
-    return { "By profile": saved, "By agent": agents, "By source": places };
+    return { [t("By profile")]: saved, [t("By agent")]: agents, [t("By source")]: places };
   }, [scan, sources, profiles, profile.id]);
 
   const filtered = !!text.trim() || show !== "all" || availability !== "any";
@@ -95,8 +97,8 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
   const delta = profileChanges(profile, name, about, chosen);
   const review = !!profile.id && !!(delta.added.length || delta.removed.length);
   const conflict = profileConflict(profile, conflicting ?? profiles);
-  const nameError = !conflict && nameTaken(profiles, name, profile.id) ? "Name already in use."
-    : [...name.trim()].length > 100 ? "Limit to 100 characters." : null;
+  const nameError = !conflict && nameTaken(profiles, name, profile.id) ? t("Name already in use.")
+    : [...name.trim()].length > 100 ? t("Limit to 100 characters.") : null;
   const aboutTooLong = [...about.trim()].length > 2000;
   const emptySnapshot = draft.kind === "current" && !chosen.size;
   const canSave = !busy && !!name.trim() && !nameError && !aboutTooLong && !emptySnapshot
@@ -139,39 +141,40 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
     else void save();
   };
   const leave = () => replace(link("source" in draft && conflict !== "deleted" ? ["profiles", draft.source.id] : ["profiles"]));
-  const machine = destination ? address(destination) : "this Mac";
+  const machine = destination ? address(destination) : t("this Mac");
   const agent = draft.kind === "current" && draft.agent ? AGENT[draft.agent] : null;
   const heading = {
-    current: "Save current as Profile",
-    duplicate: "Duplicate profile",
-    edit: `Edit ${profile.name}`,
-    new: "New profile",
+    current: t("Save current as Profile"),
+    duplicate: t("Duplicate profile"),
+    edit: t("Edit {name}", { name: profile.name }),
+    new: t("New profile"),
   };
   const help = {
-    current: agent ? `Start with the ${plural(profile.skills.length, "skill")} loaded by ${agent} on ${machine}. Saving leaves all switches unchanged.`
+    current: agent ? t("Start with the {skills} loaded by {agent} on {machine}. Saving leaves all switches unchanged.", { skills: plural(profile.skills.length, "skill"), agent, machine })
       : profile.skills.length
-      ? `Includes ${plural(profile.skills.length, "skill")} loaded on ${machine}, counted once across agents. Saving leaves all switches unchanged.`
-      : `No skills are loaded on ${machine}. Choose skills below or cancel and scan again.`,
-    duplicate: "Save a separate copy with its own name, description and skills. The original stays unchanged.",
-    edit: "Change the name, description or skills in this profile.",
-    new: "Name the profile and choose the skills it turns on or off together.",
+      ? t("Includes {skills} loaded on {machine}, counted once across agents. Saving leaves all switches unchanged.", { skills: plural(profile.skills.length, "skill"), machine })
+      : t("No skills are loaded on {machine}. Choose skills below or cancel and scan again.", { machine }),
+    duplicate: t("Save a separate copy with its own name, description and skills. The original stays unchanged."),
+    edit: t("Change the name, description or skills in this profile."),
+    new: t("Name the profile and choose the skills it turns on or off together."),
   };
   const close = () => setDecision(null);
   return (
     <div className="mx-auto flex h-full w-full max-w-[920px] flex-col [overflow-wrap:anywhere] [&>header]:shrink-0 [@media(max-height:680px)]:[&>header]:mb-3"
       onKeyDown={(e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !e.nativeEvent.isComposing) {
+        if (composing(e.nativeEvent)) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
           e.preventDefault();
           submit();
         }
       }}>
       <Title about={help[draft.kind]}>{heading[draft.kind]}</Title>
 
-      <section className="panel shrink-0 p-4 @min-[640px]:p-5 [@media(max-height:680px)]:p-3" aria-label="Profile details">
+      <section className="panel shrink-0 p-4 @min-[640px]:p-5 [@media(max-height:680px)]:p-3" aria-label={t("Profile details")}>
         <div className="grid gap-x-5 gap-y-4 @min-[460px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div>
             <label htmlFor="profile-name" className={LABEL}>
-              Name
+              {t("Name")}
             </label>
             <input
               id="profile-name"
@@ -183,17 +186,18 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
               ref={nameField}
               onChange={(e) => { setName(e.target.value); setError(null); }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+                if (composing(e.nativeEvent)) return;
+                if (e.key === "Enter") submit();
               }}
               className="field-control min-h-[46px] w-full"
             />
             <p id="profile-name-help" aria-live="polite" className={HELP}>
-              {nameError ? <span className="text-blocked">{nameError}</span> : "Up to 100 characters."}
+              {nameError ? <span className="text-blocked">{nameError}</span> : t("Up to 100 characters.")}
             </p>
           </div>
           <div>
             <label htmlFor="profile-about" className={LABEL}>
-              Description
+              {t("Description")}
             </label>
             <textarea
               id="profile-about"
@@ -206,7 +210,7 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
               className="field-control block min-h-[46px] w-full resize-none py-1.5! leading-4!"
             />
             <p id="profile-about-help" aria-live="polite" className={HELP}>
-              {aboutTooLong ? <span className="text-blocked">Limit to 2,000 characters.</span> : "Optional · 2,000 characters max."}
+              {aboutTooLong ? <span className="text-blocked">{t("Limit to 2,000 characters.")}</span> : t("Optional · 2,000 characters max.")}
             </p>
           </div>
         </div>
@@ -214,19 +218,19 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
 
       <div className="mt-5 mb-2 flex shrink-0 items-end justify-between gap-x-4 gap-y-2.5 [@media(max-height:680px)]:mt-3">
         <div className="min-w-0">
-          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">Skills</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Skills")}</h2>
           <p role="status" className="mt-0.5 text-[12px] leading-4 text-soft tabular-nums">
-            <span className={chosen.size > 0 ? "font-medium text-ink" : ""}>{plural(chosen.size, "skill")} chosen</span>
+            <span className={chosen.size > 0 ? "font-medium text-ink" : ""}>{t("{skills} chosen", { skills: plural(chosen.size, "skill") })}</span>
             {filtered && (
               <>
-                {" "}· {number(shown.length)} shown
+                {" "}· {t("{count} shown", { count: number(shown.length) })}
               </>
             )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-x-2">
           <label htmlFor="profile-group" className="text-[12px] leading-4 text-soft @max-[500px]:sr-only">
-            Add group
+            {t("Add group")}
           </label>
           <div className="min-w-0 max-w-full [&_select]:w-40 @min-[590px]:[&_select]:w-52 [&_select]:text-[13px]">
             <Select
@@ -237,7 +241,7 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
                 if (group) choose(group.skills, true);
               }}
             >
-              <option value="">Choose a group…</option>
+              <option value="">{t("Choose a group…")}</option>
               {Object.entries(groups).filter(([, some]) => some.length).map(([label, some]) => (
                 <optgroup key={label} label={label}>
                   {some.map((g) => (
@@ -253,44 +257,46 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
       </div>
 
       <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 [&>div:first-child]:min-w-32">
-        <ProfileFilter placeholder="Find skills" label="Filter by name or source" value={text} onChange={setText} />
+        <ProfileFilter placeholder={t("Find skills")} label={t("Filter by name or source")} value={text} onChange={setText} />
         <div className="hidden @min-[680px]:block">
           <Segmented<Selection>
-            label="Skill selection"
+            label={t("Skill selection")}
             className="tabular-nums [&>button:nth-child(2)]:min-w-[100px]"
             value={show}
-            options={{ all: "All", chosen: `Chosen (${number(chosen.size)})`, unchosen: "Unchosen" }}
+            options={{ all: t("All"), chosen: t("Chosen ({count})", { count: number(chosen.size) }), unchosen: t("Unchosen") }}
             onChange={setShow}
           />
         </div>
-        <select aria-label="Skill selection" value={show} onChange={(e) => setShow(e.target.value as Selection)}
+        <select aria-label={t("Skill selection")} value={show} onChange={(e) => setShow(e.target.value as Selection)}
           className="field-control px-1.5 text-[12px] @min-[680px]:hidden">
-          <option value="all">All</option>
-          <option value="chosen">Chosen</option>
-          <option value="unchosen">Unchosen</option>
+          <option value="all">{t("All")}</option>
+          <option value="chosen">{t("Chosen")}</option>
+          <option value="unchosen">{t("Unchosen")}</option>
         </select>
-        <select aria-label="Skill availability" value={availability} onChange={(e) => setAvailability(e.target.value as Availability)}
+        <select aria-label={t("Skill availability")} value={availability} onChange={(e) => setAvailability(e.target.value as Availability)}
           className="field-control px-1.5 text-[12px]">
-          <option value="any">Any status</option>
-          <option value="loaded">Loaded</option>
-          <option value="off">Not loaded</option>
-          <option value="missing">Missing</option>
+          <option value="any">{t("Any status")}</option>
+          <option value="loaded">{t("Loaded")}</option>
+          <option value="off">{t("Not loaded")}</option>
+          <option value="missing">{t("Missing")}</option>
         </select>
         <Button className="min-w-[136px] tabular-nums" disabled={busy || shown.length === 0} onClick={() => choose(shown, !all)}>
-          {all ? "Clear" : "Choose"} {filtered ? "these" : "all"} {number(shown.length)}
+          {all
+            ? filtered ? t("Clear these {count}", { count: number(shown.length) }) : t("Clear all {count}", { count: number(shown.length) })
+            : filtered ? t("Choose these {count}", { count: number(shown.length) }) : t("Choose all {count}", { count: number(shown.length) })}
         </Button>
       </div>
 
-      <ul className="card min-h-20 flex-1 overflow-y-auto" aria-label="Skills">
+      <ul className="card min-h-20 flex-1 overflow-y-auto" aria-label={t("Skills")}>
         {shown.length === 0 ? (
           <li className="px-4 py-8 text-center text-soft">
             {names.length === 0 ? (
-              "No skills were found on this machine."
+              t("No skills were found on this machine.")
             ) : (
               <>
-                {show === "chosen" && !chosen.size ? "No skills chosen." : "No skills match these filters."}{" "}
+                {show === "chosen" && !chosen.size ? t("No skills chosen.") : t("No skills match these filters.")}{" "}
                 <button type="button" onClick={clearFilters} className="text-accent hover:underline">
-                  Show all skills
+                  {t("Show all skills")}
                 </button>
               </>
             )}
@@ -314,7 +320,7 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
                     title={from || undefined}
                     className="max-w-[45%] shrink-0 truncate text-[12px] leading-4 text-soft"
                   >
-                    {from || (sources.has(skill) ? "Unknown source" : "Not on this machine")}
+                    {from || (sources.has(skill) ? t("Unknown source") : t("Not on this machine"))}
                   </span>
                 </label>
               </li>
@@ -327,33 +333,37 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
         <div className="min-w-0 flex-1 text-[12px] leading-4">
           {error ? (
             <p role="alert" className="text-blocked">
-              It was not saved: {error}.
+              {t("It was not saved: {error}.", { error: backendText(error) })}
             </p>
           ) : conflict ? (
-            <p role="alert" className="text-limited">This profile was {conflict} elsewhere. Save a separate copy to keep your work.</p>
+            <p role="alert" className="text-limited">{conflict === "deleted"
+              ? t("This profile was deleted elsewhere. Save a separate copy to keep your work.")
+              : t("This profile was changed elsewhere. Save a separate copy to keep your work.")}</p>
           ) : previous ? (
             <span role="status" className="inline-flex flex-wrap items-center gap-2 text-soft">
-              {chosen.size > previous.size ? "Added" : "Cleared"} {plural(Math.abs(chosen.size - previous.size), "skill")}.
+              {chosen.size > previous.size
+                ? t("Added {skills}.", { skills: plural(Math.abs(chosen.size - previous.size), "skill") })
+                : t("Cleared {skills}.", { skills: plural(Math.abs(chosen.size - previous.size), "skill") })}
               <button type="button" className="font-medium text-accent hover:underline" disabled={busy}
-                onClick={() => { setChosen(previous); setPrevious(null); }}>Undo</button>
+                onClick={() => { setChosen(previous); setPrevious(null); }}>{t("Undo")}</button>
             </span>
           ) : !name.trim() ? (
-            <p className="text-soft">Add a name to save this profile.</p>
+            <p className="text-soft">{t("Add a name to save this profile.")}</p>
           ) : emptySnapshot ? (
-            <p className="text-soft">Choose at least one skill to save.</p>
+            <p className="text-soft">{t("Choose at least one skill to save.")}</p>
           ) : review ? (
-            <p role="status" className="text-soft">{number(delta.added.length)} added · {number(delta.removed.length)} removed</p>
+            <p role="status" className="text-soft">{t("{added} added · {removed} removed", { added: number(delta.added.length), removed: number(delta.removed.length) })}</p>
           ) : profile.id && !delta.dirty ? (
-            <p className="text-soft">No changes yet.</p>
+            <p className="text-soft">{t("No changes yet.")}</p>
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button variant="ghost" disabled={busy || !delta.dirty} onClick={() => setDecision("reset")}>Reset</Button>
+          <Button variant="ghost" disabled={busy || !delta.dirty} onClick={() => setDecision("reset")}>{t("Reset")}</Button>
           <Button onClick={() => delta.dirty ? setDecision("discard") : leave()} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </Button>
-          <Button className={profile.id ? "min-w-40" : "min-w-24"} main icon={conflict ? "copy" : review ? "eye" : "check"} disabled={!canSave} onClick={submit} title="Save (⌘S)">
-            {busy ? "Saving…" : conflict ? "Save as new…" : review ? "Review changes…" : "Save"}
+          <Button className={profile.id ? "min-w-40" : "min-w-24"} main icon={conflict ? "copy" : review ? "eye" : "check"} disabled={!canSave} onClick={submit} title={t("Save (⌘S)")}>
+            {busy ? t("Saving…") : conflict ? t("Save as new…") : review ? t("Review changes…") : t("Save")}
           </Button>
         </div>
       </div>
@@ -361,10 +371,10 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
         <Dialog
           frame={frame}
           local
-          title={decision === "reset" ? "Reset this draft?" : "Discard unsaved changes?"}
-          confirm={decision === "reset" ? "Reset draft" : "Discard"}
+          title={decision === "reset" ? t("Reset this draft?") : t("Discard unsaved changes?")}
+          confirm={decision === "reset" ? t("Reset draft") : t("Discard")}
           destructive
-          cancelLabel="Keep editing"
+          cancelLabel={t("Keep editing")}
           onClose={close}
           onConfirm={() => {
             close();
@@ -373,8 +383,9 @@ export function Editor(props: Data & { draft: ProfileDraft; profiles: Profile[];
           }}
         >
           <p className="text-soft">
-            {decision === "reset" ? "Restore the name, description and skills you started with." : "Your edits to this profile will be lost."}
-            {" "}Saved profiles and agent switches stay unchanged.
+            {decision === "reset"
+              ? t("Restore the name, description and skills you started with. Saved profiles and agent switches stay unchanged.")
+              : t("Your edits to this profile will be lost. Saved profiles and agent switches stay unchanged.")}
           </p>
         </Dialog>
       )}
@@ -398,48 +409,49 @@ function Review(props: {
   const [copyName, setCopyName] = useState(() => nameTaken(profiles, name, "")
     ? startProfile({ kind: "duplicate", source: { ...original, name } }, profiles, props.scan).name
     : name);
-  const invalid = !copyName.trim() ? "Enter a name." : nameTaken(profiles, copyName, "") ? "Choose an unused name."
-    : [...copyName.trim()].length > 100 ? "Limit to 100 characters." : null;
+  const invalid = !copyName.trim() ? t("Enter a name.") : nameTaken(profiles, copyName, "") ? t("Choose an unused name.")
+    : [...copyName.trim()].length > 100 ? t("Limit to 100 characters.") : null;
   return (
     <Dialog
       frame={frame}
-      title={conflict ? `This profile was ${conflict} elsewhere` : `Review changes to ${original.name}`}
-      note="Agent switches stay unchanged."
-      cancelLabel="Keep editing"
-      confirm={conflict ? "Save as new" : "Save"}
+      title={conflict === "deleted" ? t("This profile was deleted elsewhere")
+        : conflict ? t("This profile was changed elsewhere") : t("Review changes to {name}", { name: original.name })}
+      note={t("Agent switches stay unchanged.")}
+      cancelLabel={t("Keep editing")}
+      confirm={conflict ? t("Save as new") : t("Save")}
       onClose={props.close}
       onConfirm={conflict && invalid ? null : () => props.save(conflict ? copyName.trim() : undefined)}
     >
       {conflict ? (
         <>
-          <p className="text-soft">Keep your draft as a new profile. This leaves other profiles unchanged.</p>
+          <p className="text-soft">{t("Keep your draft as a new profile. This leaves other profiles unchanged.")}</p>
           <label className="mt-4 block">
-            <span className={LABEL}>New profile name</span>
+            <span className={LABEL}>{t("New profile name")}</span>
             <input autoFocus value={copyName} onChange={(e) => setCopyName(e.target.value)}
               aria-invalid={!!invalid} className="field-control min-h-[46px] w-full" />
           </label>
           {invalid && <p role="alert" className="mt-1 text-blocked">{invalid}</p>}
         </>
-      ) : name !== original.name && <p>New name <b>{name}</b></p>}
+      ) : name !== original.name && <p>{rich("New name {name}", { name: <b>{name}</b> })}</p>}
       {about !== original.about && (
         <>
-          <Part>Description</Part>
-          <p className="whitespace-pre-line text-soft">{about || "Description removed"}</p>
+          <Part>{t("Description")}</Part>
+          <p className="whitespace-pre-line text-soft">{about || t("Description removed")}</p>
         </>
       )}
       {delta.added.length > 0 && (
         <>
-          <Part>Added to the profile ({number(delta.added.length)})</Part>
+          <Part>{t("Added to the profile ({count})", { count: number(delta.added.length) })}</Part>
           <p className="text-soft">{list(delta.added)}</p>
         </>
       )}
       {delta.removed.length > 0 && (
         <>
-          <Part>Removed from the profile ({number(delta.removed.length)})</Part>
+          <Part>{t("Removed from the profile ({count})", { count: number(delta.removed.length) })}</Part>
           <p className="text-soft">{list(delta.removed)}</p>
         </>
       )}
-      <p className="mt-4 font-medium">{props.size ? `${plural(props.size, "skill")} after saving` : "This profile will be empty."}</p>
+      <p className="mt-4 font-medium">{props.size ? t("{skills} after saving", { skills: plural(props.size, "skill") }) : t("This profile will be empty.")}</p>
     </Dialog>
   );
 }

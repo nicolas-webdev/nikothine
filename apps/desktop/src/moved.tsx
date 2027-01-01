@@ -1,3 +1,4 @@
+import { rich } from "./i18n";
 import type { Moved } from "./types";
 import { AGENT } from "./words";
 
@@ -8,7 +9,9 @@ export function MovedNotice({ moved, className = "" }: { moved?: Moved[]; classN
     <div role="status" className={`text-[13px] leading-5 text-limited ${className}`}>
       {moved.map((m) => (
         <p key={m.variable}>
-          <code>{m.variable}</code> moves the folder of {AGENT[m.agent] ?? m.agent}. nikothine reads and changes only <code>{m.standard}</code>, so what you see for {AGENT[m.agent] ?? m.agent} may be incomplete.
+          {rich("{variable} moves the folder of {agent}. nikothine reads and changes only {path}, so what you see for {agent} may be incomplete.", {
+            variable: <code>{m.variable}</code>, agent: AGENT[m.agent] ?? m.agent, path: <code>{m.standard}</code>,
+          })}
         </p>
       ))}
     </div>
