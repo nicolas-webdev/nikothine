@@ -1,0 +1,20 @@
+[package]
+name = "nikothine-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Command-line tool for nikothine: one home for every coding agent's setup"
+
+[[bin]]
+name = "nikothine"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4.6", features = ["derive"] }
+nikothine-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true

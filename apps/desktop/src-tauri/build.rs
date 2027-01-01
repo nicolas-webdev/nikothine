@@ -1,0 +1,53 @@
+/// Naming the commands here makes Tauri refuse any that `capabilities/main.json` does not allow.
+const COMMANDS: &[&str] = &[
+    "save_intent",
+    "app_data",
+    "exchange_server_sets",
+    "config_fingerprints",
+    "file_protection",
+    "select_machine",
+    "ask_machine",
+    "setup_peer",
+    "read_peer",
+    "inspect_machine",
+    "deploy_machine",
+    "inspect_local",
+    "deploy_local",
+    "self_update_status",
+    "self_update_check",
+    "self_update_install",
+    "self_update_rollback",
+    "self_update_restart",
+    "self_update_notes",
+    "library_source",
+    "watch_machines",
+    "monitor_alert",
+    "approved_repair",
+    "open_setup",
+    "export_setup",
+    "choose_folder",
+    "choose_project",
+    "preview_project",
+    "apply_project",
+    "inspect_agents",
+    "show_in_finder",
+    "open_github",
+    "open_zapier",
+    "open_coding_app",
+    "open_about_link",
+    "gateway",
+    "open_gateway",
+    "run_in_terminal",
+    "open_agent",
+    "show_status",
+    "take_install_link",
+    "set_profile_menu",
+    "review_profile",
+    "refresh_update_menu",
+];
+
+fn main() {
+    let commands = tauri_build::AppManifest::new().commands(COMMANDS);
+    let attributes = tauri_build::Attributes::new().app_manifest(commands);
+    tauri_build::try_build(attributes).expect("could not prepare the app");
+}

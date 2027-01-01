@@ -1,0 +1,17 @@
+{
+  "name": "@nikothine/site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node build/dev.mjs",
+    "build": "node build/build.mjs",
+    "check": "node build/check.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "marked": "^18.4.5",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  }
+}

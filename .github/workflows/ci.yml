@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Keeps the build small enough for the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  check:
+    # CI runs only while the repository is public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+          rustup default stable
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: scripts/check.sh
+
+  linux:
+    if: ${{ !github.event.repository.private }}
+    # Pinned, because many tests run shell scripts and newer images swap the coreutils.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+      - run: cargo clippy --locked -p nikothine-core -p nikothine-cli --all-targets -- -D warnings
+      - name: Test
+        run: |
+          umask 022
+          cargo test -p nikothine-core -p nikothine-cli --locked

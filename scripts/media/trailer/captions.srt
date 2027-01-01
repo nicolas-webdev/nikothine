@@ -1,0 +1,35 @@
+1
+00:00:00,300 --> 00:00:04,800
+Every agent keeps its own setup.
+
+2
+00:00:05,300 --> 00:00:08,800
+nikothine. One home for every coding agent's setup.
+
+3
+00:00:09,300 --> 00:00:14,800
+See what every agent has: skills, MCP servers and instructions.
+
+4
+00:00:15,300 --> 00:00:21,300
+Preview the fix. Undo it later.
+
+5
+00:00:21,800 --> 00:00:26,800
+Install a skill once for every agent.
+
+6
+00:00:27,300 --> 00:00:31,800
+A profile for each kind of work. Turn a whole set of skills on or off together.
+
+7
+00:00:32,300 --> 00:00:37,300
+The same setup on every machine, synced through your own private GitHub repository.
+
+8
+00:00:37,800 --> 00:00:43,300
+Shared connectors: sign in once and approve risky calls with a gateway you host. Zapier MCP is an option without hosting.
+
+9
+00:00:43,800 --> 00:00:47,800
+nikothine. One home for every coding agent's setup. Free and open source. nicolas-webdev.github.io/nikothine

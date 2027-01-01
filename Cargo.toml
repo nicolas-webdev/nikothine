@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli", "apps/desktop/src-tauri"]
+default-members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+repository = "https://github.com/nicolas-webdev/nikothine"
+homepage = "https://nicolas-webdev.github.io/nikothine"
+
+[workspace.dependencies]
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+lto = "thin"

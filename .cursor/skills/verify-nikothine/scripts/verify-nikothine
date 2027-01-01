@@ -1,0 +1,470 @@
+#!/usr/bin/env bash
+# Drive nikothine for verification. See ../SKILL.md.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
+SKILL="$(cd "$(dirname "$0")/.." && pwd)"
+STATE="${NIKOTHINE_VERIFY_STATE:-/tmp/nikothine-verify}"
+CLI="${NIKOTHINE_VERIFY_CLI:-$ROOT/target/release/nikothine}"
+PORT="${NIKOTHINE_VERIFY_PORT:-5317}"
+EVIDENCE="${NIKOTHINE_VERIFY_EVIDENCE:-$ROOT/.ui-shots/verify}"
+SESSION="nikothine-verify-$PORT"
+MARK=".nikothine-fixture"
+
+die() { echo "verify-nikothine: $*" >&2; exit 1; }
+
+need_cli() {
+  [[ -x "$CLI" ]] || die "build the CLI first: cargo build --release -p nikothine-cli --locked"
+}
+
+real() { (cd "$1" && pwd -P); }
+
+# Only a folder this helper seeded may be driven or removed.
+fixture() {
+  local home="${1:-${HOME_FOR_VERIFY:-${NIKOTHINE_DEV_HOME:-}}}"
+  if [[ -z "$home" && -f "$STATE/current" ]]; then home="$(cat "$STATE/current")"; fi
+  [[ -n "$home" ]] || home="$STATE/home"
+  [[ -d "$home" ]] || die "no fixture at $home; run seed first"
+  home="$(real "$home")"
+  [[ -f "$home/$MARK" ]] || die "$home was not seeded by this helper"
+  [[ "$home" != "$(real "$HOME")" ]] || die "refusing to use the real home"
+  printf '%s\n' "$home"
+}
+
+# The fixture sees only its own stand-in commands and the system tools.
+isolated() {
+  local home="$1"
+  shift
+  env -i HOME="$home" PATH="$home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+    TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" TERM=dumb "$@"
+}
+
+put() { # put <path> ; text on stdin
+  mkdir -p "$(dirname "$home/$1")"
+  cat >"$home/$1"
+}
+
+skill() { # skill <folder> <name> <description> <body>
+  printf -- '---\nname: %s\ndescription: %s\n---\n\n%s\n' "$2" "$3" "$4" | put "$1/$2/SKILL.md"
+}
+
+stub() { # stub <command> <version>
+  printf '#!/bin/sh\nif [ "${1:-}" = "--version" ]; then echo "%s %s"; exit 0; fi\necho "fixture %s only answers --version" >&2\nexit 1\n' "$1" "$2" "$1" | put ".local/bin/$1"
+  chmod +x "$home/.local/bin/$1"
+}
+
+seed_minimal() {
+  mkdir -p "$home/.agents/skills"
+  skill .codex/skills verify-notes "Notes used only by the nikothine verification fixture." \
+    "Read this skill when a verification run needs one loaded Codex skill."
+}
+
+seed_full() {
+  seed_minimal
+  stub claude 2.1.0
+  stub codex 0.100.0
+  stub grok 2.0.25
+  skill .claude/skills verify-notes "Notes used only by the nikothine verification fixture." \
+    "Read this skill when a verification run needs one loaded Codex skill."
+  skill .claude/skills verify-drift "A fixture skill whose copies differ." "Claude Code copy of the drift skill."
+  skill .codex/skills verify-drift "A fixture skill whose copies differ." "Codex copy of the drift skill, edited later."
+  touch -t 202612010900 "$home/.claude/skills/verify-drift/SKILL.md"
+  touch -t 202612200900 "$home/.codex/skills/verify-drift/SKILL.md"
+  skill .claude/skills verify-solo "A fixture skill that only Claude Code has." "Only Claude Code has this skill."
+  skill .agents/skills verify-shared "A fixture skill in the shared folder." "Shared by the agents that read ~/.agents/skills."
+  skill .claude/skills verify-off "A fixture skill that is turned off." "This skill starts turned off."
+  skill '.claude/skills/.trash/1' verify-trashed "A fixture skill left in the trash folder." "Left behind."
+  ln -s "$home/gone/verify-broken" "$home/.codex/skills/verify-broken"
+  put .claude/settings.json <<'EOF'
+{
+  "model": "fixture-model",
+  "autoUpdatesChannel": "latest",
+  "skillOverrides": {
+    "verify-off": "off"
+  }
+}
+EOF
+  put .codex/config.toml <<'EOF'
+# fixture settings
+model = "fixture-model"
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+enabled = true
+
+[mcp_servers.fixture-docs]
+url = "https://mcp.example.com/mcp"
+enabled = true
+EOF
+  put .grok/config.toml <<'EOF'
+# fixture settings
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+enabled = false
+EOF
+  put .claude.json <<'EOF'
+{
+  "mcpServers": {
+    "fixture-keyed": {
+      "type": "http",
+      "url": "https://keyed.example.com/mcp",
+      "headers": { "Authorization": "Bearer fixture-not-a-secret" }
+    }
+  }
+}
+EOF
+  printf '# Fixture rules\n\n- Answer in plain words.\n- Run the tests before you finish.\n' | put .claude/CLAUDE.md
+  printf '# Fixture rules\n\n- Answer in plain words.\n- Run the tests before you finish.\n- Keep commits small.\n' | put .codex/AGENTS.md
+  mkdir -p "$home/.copilot" "$home/.t3/userdata"
+  printf '# Project rules\n\n- Use the fixture project only for checks.\n' | put project/AGENTS.md
+  git -C "$home/project" init -q
+}
+
+listener() { lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true; }
+
+served_home() {
+  curl -sf -m 60 -o /dev/null -D - "http://localhost:$PORT/cli/undo" 2>/dev/null |
+    tr -d '\r' | sed -n 's/^[xX]-[hH][oO][mM][eE]: //p' || true
+}
+
+owned() {
+  [[ -f "$STATE/browser.pid" ]] || return 1
+  local pid; pid="$(cat "$STATE/browser.pid")"
+  [[ -n "$pid" ]] && ps -p "$pid" -o command= 2>/dev/null | grep -q vite
+}
+
+native_owned() {
+  [[ -f "$STATE/native.pid" ]] && ps -p "$(cat "$STATE/native.pid")" -o command= 2>/dev/null | grep -q 'nikothine Verify.app'
+}
+
+ab() { agent-browser --session "$SESSION" "$@"; }
+
+# locate <role> <name> [--in CSS] [--nth N]
+locate() {
+  local role="$1" name="$2" scope="" nth="" ref code tries=0
+  shift 2
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --in) scope="$2"; shift 2 ;;
+      --nth) nth="$2"; shift 2 ;;
+      *) die "unknown option $1" ;;
+    esac
+  done
+  [[ -n "$scope" ]] || scope="$(ab eval 'document.querySelector("dialog[open]") ? "dialog[open]" : "body"' | tr -d '"')"
+  while :; do
+    code=0
+    ref="$(ab snapshot -s "$scope" | node "$SKILL/scripts/find-ref.mjs" "$role" "$name" ${nth:+"$nth"} 2>"$STATE/find.err")" || code=$?
+    [[ $code -eq 0 ]] && { echo "$ref"; return; }
+    tries=$((tries + 1))
+    [[ $code -eq 1 && $tries -lt 8 ]] || die "$(cat "$STATE/find.err")"
+    sleep 0.5
+  done
+}
+
+settle() {
+  ab wait --fn '!!document.querySelector("main")?.innerText.trim() && !document.querySelector("main .skeleton-line")' >/dev/null
+  sleep 0.4
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  seed)
+    kind=full
+    case "${1:-}" in
+      --minimal) kind=minimal; shift ;;
+      --empty) kind=empty; shift ;;
+    esac
+    home="${1:-$STATE/home}"
+    if [[ -e "$home" ]]; then
+      [[ -f "$home/$MARK" ]] || die "$home exists and was not seeded by this helper"
+      rm -rf "$home"
+    fi
+    mkdir -p "$home" "$STATE"
+    home="$(real "$home")"
+    echo "$kind" >"$home/$MARK"
+    # Shadows any real gh, so a fixture can never reach a GitHub account.
+    printf '#!/bin/sh\necho "To get started with GitHub CLI, please run:  gh auth login" >&2\nexit 4\n' | put .local/bin/gh
+    chmod +x "$home/.local/bin/gh"
+    case "$kind" in
+      full) seed_full ;;
+      minimal) seed_minimal ;;
+    esac
+    printf '%s\n' "$home"
+    ;;
+  github)
+    # A stand-in GitHub shared by every fixture under this STATE.
+    home="$(fixture "${1:-}")"
+    mkdir -p "$STATE/hub"
+    hub="$(real "$STATE/hub")"
+    sed -n '/^const GH: &str = r#"#!\/bin\/sh/,/^"#;/p' "$ROOT/crates/core/tests/cloud.rs" |
+      sed -e '1s/^const GH: &str = r#"//' -e '$d' -e "s|^hub=\"\$(dirname \"\$0\")/../hub\"|hub=\"$hub\"|" >"$home/.local/bin/gh"
+    grep -q "^hub=\"$hub\"" "$home/.local/bin/gh" || die "could not read the stand-in gh from crates/core/tests/cloud.rs"
+    chmod +x "$home/.local/bin/gh"
+    echo "hub=$hub"
+    ;;
+  github-sync)
+    # Connect a fixture to the stand-in GitHub if needed, then sync it once.
+    need_cli
+    home="$(fixture "${1:-}")"
+    grep -q '^hub=' "$home/.local/bin/gh" || die "run github for $home first"
+    rpc() { printf '%s' "$2" | isolated "$home" "$CLI" rpc "$1"; }
+    rpc cloud_connect '{"skills":true,"mcp":true}' >/dev/null
+    stamp="$(rpc cloud_preview '{"keep":{}}' | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).stamp)')"
+    rpc cloud_sync "{\"keep\":{},\"stamp\":\"$stamp\"}" >/dev/null
+    echo "synced $home"
+    ;;
+  stand-in)
+    # stand-in skills [rev] | proposal
+    home="$(fixture)"
+    case "${1:-}" in
+      skills) from=gh-skills to=gh; echo "${2:-a}" >"$home/.local/bin/rev" ;;
+      proposal) from=codex-proposal to=codex ;;
+      *) die "stand-in skills [rev] | proposal" ;;
+    esac
+    cp "$SKILL/scripts/stand-ins/$from" "$home/.local/bin/$to"
+    chmod +x "$home/.local/bin/$to"
+    echo "stand-in $1 ready"
+    ;;
+  doctor)
+    need_cli
+    version="$("$CLI" --version)"
+    [[ "$version" == nikothine-cli* ]] || die "unexpected CLI version: $version"
+    echo "cli=$CLI"
+    echo "version=$version"
+    head="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || true)"
+    if [[ -n "$head" && "$version" != *"git.$head"* ]]; then
+      echo "warning=CLI was not built from HEAD $head"
+    fi
+    if [[ -n "$(find "$ROOT/crates" -name '*.rs' -newer "$CLI" -print -quit)" ]]; then
+      echo "warning=Rust sources are newer than the CLI"
+    fi
+    home=""
+    if [[ -n "${HOME_FOR_VERIFY:-}${NIKOTHINE_DEV_HOME:-}" || -f "$STATE/current" || -d "$STATE/home" ]]; then
+      home="$(fixture)"
+      echo "home=$home"
+      echo "seed=$(cat "$home/$MARK")"
+    else
+      echo "home=none"
+    fi
+    if [[ -n "$(listener)" ]]; then
+      owned || die "port $PORT is held by a process this helper did not start"
+      served="$(served_home)"
+      [[ -n "$served" && "$served" == "$home" ]] || die "port $PORT serves '${served:-nothing}', expected '$home'"
+      echo "browser=http://localhost:$PORT"
+    else
+      echo "browser=down"
+    fi
+    echo "evidence=$EVIDENCE"
+    ;;
+  cli)
+    need_cli
+    [[ "${1:-}" == "--" ]] && shift
+    case "${1:-}" in
+      update) die "'$1' reaches outside the fixture; run it by hand only when that is intended" ;;
+    esac
+    home="$(fixture)"
+    cd "$home"
+    isolated "$home" "$CLI" "$@"
+    ;;
+  sums)
+    # Checksums of agent files, without nikothine's own records or the stand-ins.
+    home="$(fixture "${1:-}")"
+    (cd "$home" && find . \( -path './Library/Application Support/nikothine' -o -path ./.local/bin -o -path './Applications/nikothine Verify.app' -o -path ./.Trash -o -path ./.local/share/nikothine -o -path ./.local/share/Trash -o -path ./project/.git -o -path "./$MARK" \) -prune -o \
+      \( -type f -o -type l \) -print | LC_ALL=C sort | while IFS= read -r f; do
+        if [[ -L "$f" ]]; then echo "link  $f -> $(readlink "$f")"; else shasum -a 256 "$f"; fi
+      done)
+    ;;
+  launch-browser)
+    need_cli
+    home="$(fixture "${1:-}")"
+    mkdir -p "$STATE"
+    [[ -z "$(listener)" ]] || die "port $PORT is already in use"
+    node="$(command -v node)" || die "node is not installed"
+    vite="$ROOT/apps/desktop/node_modules/vite/bin/vite.js"
+    [[ -f "$vite" ]] || vite="$ROOT/node_modules/vite/bin/vite.js"
+    [[ -f "$vite" ]] || die "run pnpm install --frozen-lockfile first"
+    echo "$home" >"$STATE/current"
+    (
+      cd "$ROOT/apps/desktop"
+      exec perl -MPOSIX -e 'fork and exit; setsid(); open F, ">", shift; print F $$; close F; exec @ARGV' \
+        "$STATE/browser.pid" env -i HOME="$home" NIKOTHINE_DEV_HOME="$home" NIKOTHINE_DEV_CLI="$CLI" \
+        PATH="$home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" \
+        "$node" "$vite" --port "$PORT" --strictPort --bypass-lock
+    ) >"$STATE/browser.log" 2>&1 </dev/null
+    for _ in $(seq 1 100); do
+      if curl -sf -m 2 -o /dev/null "http://localhost:$PORT/"; then
+        [[ "$(served_home)" == "$home" ]] || die "the server on $PORT does not answer for $home; see $STATE/browser.log"
+        echo "ready http://localhost:$PORT home=$home pid=$(cat "$STATE/browser.pid")"
+        exit 0
+      fi
+      grep -q "error when starting" "$STATE/browser.log" && die "$(cat "$STATE/browser.log")"
+      sleep 0.2
+    done
+    die "browser UI did not become ready; see $STATE/browser.log"
+    ;;
+  open)
+    # open [#/route] [--first-run] [--state empty|loading|error|gateway[-pairing|-connected|-revoked|-unreachable]]
+    route="#/" query="" first="" reset=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --first-run) first=1; shift ;;
+        --reset) reset=1; shift ;;
+        --state) query="?state=$2"; shift 2 ;;
+        *) route="$1"; shift ;;
+      esac
+    done
+    owned || die "launch the browser UI first"
+    touch "$STATE/session"
+    ab set viewport 1120 740 >/dev/null
+    ab open "http://localhost:$PORT/$query$route" >/dev/null
+    if [[ -n "$first" ]]; then
+      ab eval 'localStorage.clear()' >/dev/null
+      ab reload >/dev/null
+    else
+      [[ -z "$reset" ]] || ab eval 'localStorage.clear()' >/dev/null
+      ab eval 'localStorage.setItem("onboarding-dismissed","yes")' >/dev/null
+      ab reload >/dev/null
+    fi
+    [[ "$query" == "?state=loading" ]] || settle
+    echo "opened $(ab get url)"
+    ;;
+  go)
+    owned || die "launch the browser UI first"
+    ab eval "location.hash = '$1'" >/dev/null
+    settle
+    echo "at $(ab get url)"
+    ;;
+  browser)
+    ab "$@"
+    ;;
+  click)
+    ref="$(locate "$@")"
+    if ! said="$(ab click "$ref" 2>&1)"; then
+      # Cards stretch their own link over the card with a pseudo-element.
+      if [[ "$said" == *"covered by"* && "$said" != *"covered by <::"* ]]; then
+        # A sticky footer can hide the control. Scroll it clear and try once more.
+        ab focus "$ref" >/dev/null
+        ab eval 'document.activeElement.scrollIntoView({ block: "center" })' >/dev/null
+        if ab click "$ref" >/dev/null 2>&1; then sleep 0.5; echo "clicked $1 \"$2\""; exit 0; fi
+        die "$said"
+      fi
+      [[ "$said" == *"covered by <::"* ]] || die "$said"
+      ab focus "$ref" >/dev/null
+      ab press Enter >/dev/null
+    fi
+    sleep 0.5
+    echo "clicked $1 \"$2\""
+    ;;
+  fill|select)
+    role="$1" name="$2" value="$3"; shift 3
+    ref="$(locate "$role" "$name" "$@")"
+    if [[ "$cmd" == fill && -z "$value" ]]; then
+      ab focus "$ref" >/dev/null
+      ab eval '(() => { const e = document.activeElement; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), "value").set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); })()' >/dev/null
+    else
+      ab "$cmd" "$ref" "$value" >/dev/null
+    fi
+    sleep 0.3
+    echo "$cmd $role \"$name\""
+    ;;
+  see)
+    # see [CSS]: the accessibility tree, by default of the open dialog or the main pane
+    scope="${1:-$(ab eval 'document.querySelector("dialog[open]") ? "dialog[open]" : "main"' | tr -d '"')}"
+    ab snapshot -s "$scope"
+    ;;
+  expect)
+    ab wait --text "$1" --timeout "${2:-10000}" >/dev/null || die "did not see: $1"
+    echo "saw: $1"
+    ;;
+  proof)
+    # proof <feature>/<name>
+    out="$EVIDENCE/$1"
+    mkdir -p "$(dirname "$out")"
+    ab snapshot >"$out.aria.txt"
+    ab screenshot "$out.png" >/dev/null
+    echo "$out.png"
+    ;;
+  build-native)
+    (cd "$ROOT" && pnpm --dir apps/desktop tauri build --bundles app \
+      --config '{"productName":"nikothine Verify","identifier":"dev.nikothine.verify"}')
+    ;;
+  launch-native)
+    # A separate bundle inside the fixture, so storage and the updater target stay apart.
+    home="$(fixture "${1:-}")"
+    built="$ROOT/target/release/bundle/macos/nikothine Verify.app"
+    [[ -d "$built" ]] || die "run build-native first"
+    native_owned && die "the verification app is already running"
+    app="$home/Applications/nikothine Verify.app"
+    mkdir -p "$STATE" "$home/Applications"
+    rm -rf "$app"
+    ditto "$built" "$app"
+    /usr/libexec/PlistBuddy -c 'Delete :CFBundleURLTypes' "$app/Contents/Info.plist" 2>/dev/null || true
+    codesign --force --deep -s - "$app" 2>/dev/null
+    echo "$home" >"$STATE/current"
+    perl -MPOSIX -e 'fork and exit; setsid(); open F, ">", shift; print F $$; close F; exec @ARGV' \
+      "$STATE/native.pid" env -i HOME="$home" CFFIXED_USER_HOME="$home" \
+      PATH="$home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" \
+      "$app/Contents/MacOS/nikothine-desktop" >"$STATE/native.log" 2>&1 </dev/null
+    sleep 2
+    native_owned || die "the app exited; see $STATE/native.log"
+    echo "native pid=$(cat "$STATE/native.pid") app=$app home=$home"
+    ;;
+  check-map)
+    node "$SKILL/scripts/check-map.mjs"
+    ;;
+  cleanup)
+    if native_owned; then
+      kill "$(cat "$STATE/native.pid")" 2>/dev/null || true
+      sleep 0.5
+    fi
+    rm -f "$STATE/native.pid"
+    if [[ -f "$STATE/session" ]]; then
+      ab close >/dev/null 2>&1 || true
+      rm -f "$STATE/session"
+    fi
+    if owned; then
+      pid="$(cat "$STATE/browser.pid")"
+      kill "$pid" 2>/dev/null || true
+      for _ in $(seq 1 25); do
+        ps -p "$pid" >/dev/null 2>&1 || break
+        sleep 0.1
+      done
+      owned && kill -9 "$pid" || true
+    fi
+    rm -f "$STATE/browser.pid" "$STATE/current"
+    for dir in "$STATE"/*/; do
+      [[ -f "$dir$MARK" ]] && rm -rf "$dir"
+    done
+    rm -rf "$STATE/hub"
+    echo "cleaned $STATE; evidence stays in $EVIDENCE"
+    ;;
+  *)
+    cat <<EOF
+Usage: $SKILL/scripts/verify-nikothine <command>
+  seed [--minimal|--empty] [home]   make a disposable home
+  github [home]                     give it a stand-in GitHub
+  github-sync [home]                connect and sync that home once
+  stand-in skills [rev]|proposal
+  doctor                            check CLI, fixture and server
+  cli -- <args>                     run nikothine in the fixture
+  sums [home]                       checksums of agent files
+  launch-browser [home]             start the browser UI
+  open [#/route] [--reset|--first-run] [--state S]
+  go <#/route>                      move inside the open UI
+  click <role> <name> [--in CSS] [--nth N]
+  fill <role> <name> <text> [--in CSS] [--nth N]
+  select <role> <name> <option>
+  see [CSS]                         accessibility tree of dialog or main
+  expect <text> [ms]
+  proof <feature>/<name>            snapshot and screenshot
+  browser <agent-browser args>
+  build-native                      build a separate Mac bundle
+  launch-native [home]              start it on the fixture
+  check-map                         check the feature map's shape
+  cleanup
+EOF
+    exit 1
+    ;;
+esac

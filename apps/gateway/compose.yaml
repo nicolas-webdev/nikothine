@@ -1,0 +1,37 @@
+# Self-hosted nikothine gateway with automatic HTTPS through Caddy.
+#   1. Point a DNS record for your domain at this server.
+#   2. Copy .env.example to .env and fill it in.
+#   3. docker compose up -d
+services:
+  gateway:
+    build: .
+    restart: unless-stopped
+    environment:
+      GATEWAY_ORIGIN: https://${GATEWAY_DOMAIN:?Set GATEWAY_DOMAIN in .env}
+      GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:-}
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:-}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      GATEWAY_MCP_ORIGIN: ${GATEWAY_MCP_ORIGIN:-${GATEWAY_MCP_DOMAIN:+https://${GATEWAY_MCP_DOMAIN}}}
+      GATEWAY_TRUST_PROXY: "1"
+    volumes:
+      - gateway-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [gateway]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      GATEWAY_SITES: ${GATEWAY_DOMAIN}${GATEWAY_MCP_DOMAIN:+, ${GATEWAY_MCP_DOMAIN}}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  gateway-data:
+  caddy-data:

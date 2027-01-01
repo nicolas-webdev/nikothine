@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, such as v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    # Releases are built here only while the repository is public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for the signing key
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.NIKOTHINE_SIGNING_KEY != '' }}
+          FORK: ${{ github.event.repository.fork }}
+        run: |
+          if [ "$HAS_KEY" = true ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          elif [ "$FORK" = true ] || ! grep -qix "repository = \"https://github.com/$GITHUB_REPOSITORY\"" Cargo.toml; then
+            # A fork without a key of its own has nothing to release.
+            echo "::notice::Skipped. Set the secret NIKOTHINE_SIGNING_KEY to release from $GITHUB_REPOSITORY. See docs/releasing.md."
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The secret NIKOTHINE_SIGNING_KEY is not set."
+            exit 1
+          fi
+      - if: steps.key.outputs.ready == 'yes'
+        name: Check the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish.sh "$TAG" --dry-run
+      - if: steps.key.outputs.ready == 'yes'
+        name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --target x86_64-apple-darwin,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl
+          rustup default stable
+      - if: steps.key.outputs.ready == 'yes'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - if: steps.key.outputs.ready == 'yes'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - if: steps.key.outputs.ready == 'yes'
+        name: Install zig and cargo-zigbuild
+        env:
+          ZIG: 0.17.1
+          ZIG_SHA256: 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
+          ZIGBUILD: 0.25.1
+          ZIGBUILD_SHA256: 3d4840346b8dbb613e8aebc1acaac98ce5f34925d305d3f46f1305e19ad7e3e0
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          cd "$tools"
+          fetch() { # fetch <url> <sha256>
+            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 30 -o tool.tar.xz "$1"
+            echo "$2  tool.tar.xz" | shasum -a 256 -c -
+            tar -xf tool.tar.xz
+            rm tool.tar.xz
+          }
+          fetch "https://ziglang.org/download/$ZIG/zig-aarch64-macos-$ZIG.tar.xz" "$ZIG_SHA256"
+          fetch "https://github.com/rust-cross/cargo-zigbuild/releases/download/v$ZIGBUILD/cargo-zigbuild-aarch64-apple-darwin.tar.xz" "$ZIGBUILD_SHA256"
+          echo "$tools/zig-aarch64-macos-$ZIG" >> "$GITHUB_PATH"
+          echo "$tools/cargo-zigbuild-aarch64-apple-darwin" >> "$GITHUB_PATH"
+      - if: steps.key.outputs.ready == 'yes'
+        name: Check the cross toolchain
+        run: |
+          zig version
+          cargo zigbuild --version
+          scripts/build-linux-helpers.sh --check
+          df -h .
+
+      - if: steps.key.outputs.ready == 'yes'
+        name: Package and sign
+        env:
+          NIKOTHINE_SIGNING_KEY: ${{ secrets.NIKOTHINE_SIGNING_KEY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$NIKOTHINE_SIGNING_KEY" ] || { echo "The secret NIKOTHINE_SIGNING_KEY is not set." >&2; exit 1; }
+          secrets="$RUNNER_TEMP/secrets"
+          mkdir -p "$secrets"
+          trap 'rm -rf "$secrets"' EXIT
+          printf '%s\n' "$NIKOTHINE_SIGNING_KEY" > "$secrets/signing.key"
+          export NIKOTHINE_SIGNING_KEY="$secrets/signing.key"
+
+          # Apple signing is optional. APPLE_CERTIFICATE is a base64 .p12 file.
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            keychain="$RUNNER_TEMP/signing.keychain-db"
+            password=$(uuidgen)
+            printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$secrets/cert.p12"
+            security create-keychain -p "$password" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$password" "$keychain"
+            security import "$secrets/cert.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+            # shellcheck disable=SC2046
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            export APPLE_KEYCHAIN="$keychain"
+            if [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+              APPLE_SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$keychain" | awk 'NR == 1 { print $2 }')
+              export APPLE_SIGNING_IDENTITY
+            fi
+          fi
+          unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
+          if [ -n "$APPLE_API_KEY_CONTENT" ]; then
+            printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$secrets/api.p8"
+            export APPLE_API_KEY_PATH="$secrets/api.p8"
+          fi
+          unset APPLE_API_KEY_CONTENT
+
+          umask 022
+          scripts/package.sh --out "$RUNNER_TEMP/dist"
+
+      - if: steps.key.outputs.ready == 'yes'
+        name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish.sh "$TAG" --assets "$RUNNER_TEMP/dist"
+
+      - name: Clean up
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/secrets"
+          if [ -e "$RUNNER_TEMP/signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
+          fi

@@ -1,0 +1,32 @@
+[package]
+name = "nikothine-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Desktop app for nikothine: one home for every coding agent's setup"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow.workspace = true
+nikothine-core = { path = "../../../crates/core" }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["io-util", "macros", "process", "sync", "time"] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+notify = "8.2"
+tauri-plugin-notification = "2.8"
+
+[dev-dependencies]
+tempfile = "3.27"
+nikothine-core = { path = "../../../crates/core", features = ["ts"] }
+ts-rs = "12.0"
+
+[features]
+# `tauri build` turns this on, so that the app holds the built pages.
+custom-protocol = ["tauri/custom-protocol"]

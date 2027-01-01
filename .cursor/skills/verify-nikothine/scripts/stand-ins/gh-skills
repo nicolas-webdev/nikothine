@@ -1,0 +1,11 @@
+#!/bin/sh
+for p; do :; done; r=$(cat "$HOME/.local/bin/rev" 2>/dev/null || echo a); v=${p#*/trees/}; v=${v%"${v#?}"}
+case $p in
+*/commits/HEAD) echo "{\"sha\":\"$(printf "$r%.0s" $(seq 40))\"}";;
+*recursive=1) e() { echo "{\"path\":\"skills/$1/SKILL.md\",\"mode\":\"100644\",\"size\":80,\"sha\":\"$v$2\"}"; }
+  echo "{\"truncated\":false,\"tree\":[$(e one 1),$(e two 2),$(e web-design-guidelines 3)]}";;
+*/git/trees/*:*) [ "$v" = H ] && v=$r; echo "{\"sha\":\"$v\"}";;
+*/git/blobs/*) b=${p##*/}; n=$(echo one two web-design-guidelines | cut -d' ' -f"${b#?}")
+  printf -- '---\nname: %s\ndescription: Stand-in.\n---\nVersion %s\n' "$n" "$b";;
+*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1;;
+esac

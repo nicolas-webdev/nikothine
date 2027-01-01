@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an improvement or support for another agent.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where nikothine gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: How do you handle this today?
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links to agent documentation are especially useful.

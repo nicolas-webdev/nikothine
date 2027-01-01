@@ -1,0 +1,383 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-side: var(--side);
+  --color-field: var(--field);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-rule: var(--rule);
+  --color-edge: var(--edge);
+  --color-hover: var(--hover);
+  --color-chosen: var(--chosen);
+  --color-accent: var(--accent);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-blocked: var(--blocked);
+  --color-limited: var(--limited);
+  --color-loaded: var(--loaded);
+  --color-removed: var(--removed);
+  --color-added: var(--added);
+  --font-sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --radius-control: 8px;
+}
+
+/*
+ * Three planes: the window (side), the canvas you work on (ground) and the
+ * things on it (raised). Tone and a soft shadow part them, so lines are left
+ * for what really is a list.
+ */
+:root {
+  color-scheme: light dark;
+  --ground: #fafaf9;
+  --side: #efefed;
+  --field: #ededeb;
+  --inspector: #f3f6f4;
+  --raised: #ffffff;
+  --ink: #17191a;
+  --soft: #5f6468;
+  --rule: #0000000f;
+  --edge: #00000021;
+  --hover: #0000000a;
+  --chosen: #00000012;
+  --accent: #126a45;
+  --action: #1a7a51;
+  --action-hover: #146441;
+  --blocked: #c02a33;
+  --limited: #8f5200;
+  --loaded: #12784c;
+  --removed: #fdeced;
+  --added: #e3f3ea;
+  --ring: #00000012;
+  --shade: #00000012;
+  --tile-bg: 0.945 0.038;
+  --tile-ink: 0.44 0.105;
+  --panel-shadow: 0 0 0 1px #0000000f, 0 1px 1px #00000008, 0 2px 6px -1px #0000000d;
+  --panel-hover: 0 0 0 1px #0000001a, 0 2px 4px #0000000a, 0 10px 24px -6px #0000001f;
+  --button-shadow: 0 0 0 1px #0000001c, 0 1px 1.5px #00000014;
+  --popover-shadow: 0 0 0 1px #00000014, 0 16px 44px -8px #00000038, 0 3px 8px #00000012;
+  --dialog-shadow: 0 0 0 1px #00000014, 0 32px 80px -12px #00000052, 0 6px 16px #00000014;
+  --lifted-shadow: 0 0 0 1px var(--ring), 0 1px 2px #0000000f, 0 3px 8px -2px var(--shade);
+  --scrim: #1a1c1b4d;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #161718;
+  --side: #0c0d0d;
+  --field: #252729;
+  --inspector: #191d1b;
+  --raised: #1f2122;
+  --ink: #f1f2f2;
+  --soft: #a0a5a8;
+  --rule: #ffffff12;
+  --edge: #ffffff26;
+  --hover: #ffffff0d;
+  --chosen: #ffffff1a;
+  --accent: #6fd3a6;
+  --action: #1d7850;
+  --action-hover: #23895d;
+  --blocked: #ff878d;
+  --limited: #efb252;
+  --loaded: #55cd98;
+  --removed: #45232799;
+  --added: #1b3a2b;
+  --ring: #ffffff14;
+  --shade: #00000080;
+  --tile-bg: 0.315 0.05;
+  --tile-ink: 0.85 0.085;
+  --panel-shadow: 0 0 0 1px #ffffff0f, inset 0 1px 0 #ffffff08, 0 2px 6px #00000033;
+  --panel-hover: 0 0 0 1px #ffffff24, inset 0 1px 0 #ffffff0d, 0 12px 28px -6px #00000099;
+  --button-shadow: 0 0 0 1px #ffffff1a, inset 0 1px 0 #ffffff0f, 0 1px 2px #0000004d;
+  --popover-shadow: 0 0 0 1px #ffffff1a, 0 18px 48px -8px #000000b3;
+  --dialog-shadow: 0 0 0 1px #ffffff1a, 0 32px 80px -12px #000000d9;
+  --lifted-shadow: 0 0 0 1px var(--ring), inset 0 1px 0 #ffffff0d, 0 2px 8px var(--shade);
+  --scrim: #00000099;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+:root.no-fades, :root.no-fades *, :root.no-fades ::before, :root.no-fades ::after { transition: none !important; }
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+    background: var(--side);
+    color: var(--ink);
+    font: 13px/20px var(--font-sans);
+    cursor: default;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+  }
+  /* Keep the content width stable when classic scrollbars appear after a filter or scan. */
+  main, .overflow-y-auto {
+    scrollbar-gutter: stable;
+  }
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--edge);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"],
+  a,
+  summary,
+  select,
+  input[type="checkbox"],
+  input[type="radio"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  summary {
+    cursor: pointer;
+  }
+  dialog::backdrop {
+    background: var(--scrim);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--soft);
+  }
+}
+
+/* The canvas, set into the window. */
+@utility sheet {
+  background: var(--ground);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--ring), 0 1px 3px #0000000f;
+}
+
+/* A thing that lies on the canvas. */
+@utility panel {
+  background: var(--raised);
+  border-radius: 14px;
+  box-shadow: var(--panel-shadow);
+}
+
+/* A panel that opens something. Keep its hit area fixed while hovering. */
+@utility panel-link {
+  background: var(--raised);
+  border-radius: 14px;
+  box-shadow: var(--panel-shadow);
+  transition: box-shadow 160ms ease;
+  &:hover {
+    box-shadow: var(--panel-hover);
+  }
+  &:active {
+    box-shadow: var(--panel-shadow);
+  }
+}
+
+/* A list of facts on one panel, divided by rules. */
+@utility card {
+  background: var(--raised);
+  border-radius: 14px;
+  box-shadow: var(--panel-shadow);
+  & > * + * {
+    border-top: 1px solid var(--rule);
+  }
+  /* The ground of a pointed row follows the corners of the card. */
+  & > :first-child, & > :first-child > :is(a, button):only-child {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+  & > :last-child, & > :last-child > :is(a, button):only-child {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+}
+
+/* The colours of a tile come from one hue, so every hue is equally loud. */
+@utility tile-soft {
+  background: oklch(var(--tile-bg) var(--h));
+  color: oklch(var(--tile-ink) var(--h));
+}
+
+/* Behind tiles, so it is quieter than they are. */
+@utility tile-cover {
+  background: color-mix(in oklab, oklch(var(--tile-bg) var(--h)) 55%, var(--field));
+}
+
+@utility tile-solid {
+  background: linear-gradient(oklch(0.57 0.115 var(--h)), oklch(0.48 0.11 var(--h)));
+  color: white;
+  box-shadow: inset 0 1px 0 #ffffff38, inset 0 0 0 1px #0000001a;
+}
+
+@utility tile-black {
+  background: linear-gradient(#3a3c3e, #17191a);
+  color: white;
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 1px #0000001a;
+}
+
+@utility tile-white {
+  background: linear-gradient(#ffffff, #f3f3f1);
+  color: #17191a;
+  box-shadow: inset 0 0 0 1px #0000001a, 0 1px 1px #0000000a;
+}
+
+/* The chosen item of the sidebar or of a switch. */
+@utility lifted {
+  background: var(--raised);
+  box-shadow: var(--lifted-shadow);
+}
+
+/* A text field, select or compact toolbar field. */
+@utility field-control {
+  height: 32px;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  padding: 0 10px;
+  color: var(--ink);
+  font: inherit;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  &:hover:enabled {
+    border-color: color-mix(in srgb, var(--edge) 70%, var(--ink));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+@utility field-fill {
+  background: var(--field);
+  border-color: transparent;
+  &:hover:enabled {
+    border-color: var(--edge);
+  }
+}
+
+@utility quiet-input {
+  height: 32px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--field);
+  padding: 0 10px;
+  color: var(--ink);
+  font: inherit;
+  transition: border-color 120ms ease, background-color 120ms ease;
+  &:hover {
+    border-color: var(--edge);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    background: var(--raised);
+  }
+}
+
+/* A small label that never becomes the loudest thing in a row. */
+@utility meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+}
+
+/* A check that you just earned draws itself. */
+@utility drawn {
+  @media (prefers-reduced-motion: no-preference) {
+    & path {
+      stroke-dasharray: 1;
+      animation: draw 420ms 80ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+    }
+  }
+}
+
+@utility pop-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop 140ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+}
+
+@utility skeleton-line {
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--rule) 25%, var(--field) 50%, var(--rule) 75%);
+  background-size: 220% 100%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Movement only. WebKit holds animations while a window is covered, and a screen must not stay blank then. */
+@keyframes pop {
+  from {
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spin-slow {
+    animation: spin 900ms linear infinite;
+  }
+  dialog[open] {
+    animation: dialog-in 160ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+[data-confetti] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

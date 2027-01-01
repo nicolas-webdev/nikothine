@@ -1,0 +1,22 @@
+name: Question or docs problem
+description: Ask how to do something, or point out wrong or missing documentation.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: The [FAQ](https://nicolas-webdev.github.io/nikothine/docs/faq) may already answer this.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Related docs page
+      placeholder: https://nicolas-webdev.github.io/nikothine/docs/sync
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
