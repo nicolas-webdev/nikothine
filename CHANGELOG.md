@@ -6,7 +6,9 @@ English · [日本語](CHANGELOG.ja.md)
 
 ## [Unreleased]
 
-## [1.1.0] - 2027-01-01
+## [1.1.1] - 2027-01-01
+
+This is the first downloadable version with Japanese support. Version 1.1.0 was tagged but never published.
 
 ### Added
 
