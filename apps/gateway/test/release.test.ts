@@ -307,11 +307,11 @@ describe("release", () => {
     await t.admin("DELETE", "connectors/github");
   });
 
-  it("reports its package version and gates deploys on tests", () => {
+  it("reports its package version and builds deploys without running tests", () => {
     const read = (f: string) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
     const pkg = read("package.json");
     expect(pkg.version).toBe(VERSION);
     const script = read("vercel.json").buildCommand.replace("npm run ", "");
-    expect(pkg.scripts[script]).toBe(`vitest run && ${pkg.scripts.build}`);
+    expect(pkg.scripts[script]).toBe(pkg.scripts.build);
   });
 });

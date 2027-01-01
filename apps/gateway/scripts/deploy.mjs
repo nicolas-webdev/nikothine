@@ -447,7 +447,7 @@ export async function main(argv, deps = {}) {
       return 0;
     }
     stage(work, flat);
-    say("Deploying. Vercel runs the tests and builds the gateway, which takes a minute or two…");
+    say("Deploying. Vercel is building the gateway, which takes a minute or two…");
     const d = await must(deployArgs, "Deploying");
     const dj = parseJson(d.out);
     let dep = dj?.deployment ?? dj ?? {};

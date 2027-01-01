@@ -360,7 +360,7 @@ Choose the same project. The script reuses the project, storage and secrets and 
 
 ### Deploy by hand
 
-1. Import the repository into Vercel. For the full nikothine repository, set **Root Directory** to `apps/gateway`. `vercel.json` sets the framework to Other and the build command to `npm run vercel-build`, which runs the tests first so a failing suite stops the deploy.
+1. Import the repository into Vercel. For the full nikothine repository, set **Root Directory** to `apps/gateway`. `vercel.json` sets the framework to Other and the build command to `npm run vercel-build`, which checks types and builds. The tests run in CI.
 2. Attach a **private** Vercel Blob store to the project for Production (Storage → Create → Blob → Private).
 3. Add `GATEWAY_PASSWORD` for Production.
 4. Deploy and open the production URL.

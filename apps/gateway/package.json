@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node scripts/build.mjs --dev",
     "build": "tsc --noEmit && node scripts/build.mjs",
-    "vercel-build": "vitest run && tsc --noEmit && node scripts/build.mjs",
+    "vercel-build": "tsc --noEmit && node scripts/build.mjs",
     "build:server": "tsc --noEmit && node scripts/build.mjs --server",
     "start": "node dist/server/index.mjs",
     "unlock": "node dist/server/index.mjs unlock",

@@ -4,6 +4,10 @@ Notable changes to nikothine. The app, the command-line tool and the gateway sha
 
 ## [Unreleased]
 
+### Fixed
+
+- Deploying the gateway to Vercel no longer fails on repository files that Vercel leaves out of the upload.
+
 ## [1.0.0] - 2027-01-01
 
 The first public release of nikothine, free and open source under the MIT license.
