@@ -97,7 +97,7 @@ jobs:
         name: Check the cross toolchain
         run: |
           zig version
-          cargo zigbuild --version
+          cargo-zigbuild --version
           scripts/build-linux-helpers.sh --check
           df -h .
 
