@@ -6,6 +6,8 @@ English · [日本語](CHANGELOG.ja.md)
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-01
+
 ### Added
 
 - Use the macOS app in Japanese. Choose Follow macOS, English or 日本語 at first launch or in Settings → Appearance. The choice stays on this Mac.
