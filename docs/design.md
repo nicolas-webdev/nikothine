@@ -86,7 +86,7 @@ Keep the same type, marks, sheets and keyboard navigation. The question before a
 
 - The machine name stays above the sidebar list. It opens the picker for this Mac, a managed or recent SSH destination, or a new connection. When the sidebar is hidden, keep the machine control in the toolbar.
 - One line with CPU, memory and disk stays at the foot of the sidebar until the inspector docks. Opening the meters shows the host, the home volume and the exact figures.
-- The rightmost toolbar button opens the inspector. In Problems or below 1010px it floats over the work so the evidence stays in place.
+- The rightmost toolbar button opens the inspector. In Problems or below 1010px it floats over the work so the evidence stays in place. The machine selector and close button stay above the scrolling contents.
 - The MCP list shows which file declares each server and which settings can be changed.
 - The agent list and History always belong to the machine on screen.
 - Keep the same controls at 800 × 560, with every tab in one row. The app has no phone layout.

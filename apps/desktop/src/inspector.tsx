@@ -61,15 +61,17 @@ export function Inspector({ data, readings, choose, dialog }: {
   dialog: RefObject<HTMLDialogElement | null> | null;
 }) {
   const close = () => dialog?.current?.close();
+  const controls = (
+    <div className="flex shrink-0 items-center gap-1 px-1.5 py-1.5">
+      <div className="min-w-0 flex-1">
+        <MachineButton placement="inspector" open={() => { close(); choose(); }}
+          disabled={!!data?.changes.busy} host={readings.resources?.hostname ?? null} />
+      </div>
+      {dialog && <Tool icon="close" label={t("Close inspector")} onClick={close} />}
+    </div>
+  );
   const panel = (
     <>
-      <div className="flex items-center gap-1 px-1.5 py-1.5">
-        <div className="min-w-0 flex-1">
-          <MachineButton placement="inspector" open={() => { close(); choose(); }}
-            disabled={!!data?.changes.busy} host={readings.resources?.hostname ?? null} />
-        </div>
-        {dialog && <Tool icon="close" label={t("Close inspector")} onClick={close} />}
-      </div>
       {data && (
         <>
           <a href={link(["instructions"])} className="group block px-3.5 py-3 transition-colors hover:bg-hover">
@@ -97,16 +99,17 @@ export function Inspector({ data, readings, choose, dialog }: {
       <MachineUsage readings={readings} />
     </>
   );
-  const style = "w-[262px] shrink-0 panel divide-y divide-rule overflow-y-auto text-ink";
+  const style = "w-[262px] shrink-0 panel divide-y divide-rule text-ink";
   return dialog ? (
-    <dialog ref={dialog} aria-label={t("Machine inspector")} className={`${style} mt-12 mr-2 ml-auto max-h-[calc(100%-56px)] shadow-[var(--popover-shadow)] open:block`}
+    <dialog ref={dialog} aria-label={t("Machine inspector")} className={`${style} mt-12 mr-2 ml-auto max-h-[calc(100%-56px)] flex-col overflow-hidden shadow-[var(--popover-shadow)] open:flex`}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) close();
         if (event.target === event.currentTarget && !event.currentTarget.matches(":hover")) close();
       }}>
-      {panel}
+      {controls}
+      <div className="min-h-0 divide-y divide-rule overflow-y-auto">{panel}</div>
     </dialog>
   ) : (
-    <aside aria-label={t("Machine inspector")} className={`${style} max-h-full self-start`}>{panel}</aside>
+    <aside aria-label={t("Machine inspector")} className={`${style} max-h-full self-start overflow-y-auto`}>{controls}{panel}</aside>
   );
 }

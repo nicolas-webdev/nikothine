@@ -91,6 +91,26 @@ async function checkComposition(page) {
   await page.unroute(save);
 }
 
+async function checkInspector(page, japanese, width, variant) {
+  const name = japanese ? "マシンの詳細" : "Machine inspector";
+  await page.getByRole("button", {name:japanese ? "マシンの詳細を表示" : "Show machine inspector", pressed:false}).click();
+  const inspector = page.getByRole(width === 800 ? "dialog" : "complementary", {name});
+  await inspector.waitFor();
+  if (width === 800) {
+    // The overlay scrollbar must not cover the close button on short windows.
+    const close = inspector.getByRole("button", {name:japanese ? "マシンの詳細を閉じる" : "Close inspector"});
+    const box = await close.boundingBox();
+    await inspector.getByRole("link").last().scrollIntoViewIfNeeded();
+    assert.deepEqual(await close.boundingBox(), box, "Inspector controls moved while scrolling");
+    await page.screenshot({path:path.join(output,"inspector-"+variant+".png")});
+    await page.mouse.click(box.x+box.width/2, box.y+box.height/2);
+  } else {
+    await page.screenshot({path:path.join(output,"inspector-"+variant+".png")});
+    await page.getByRole("button", {name:japanese ? "マシンの詳細を隠す" : "Hide machine inspector", pressed:true}).click();
+  }
+  await inspector.waitFor({state:"hidden"});
+}
+
 async function check() {
   const scan = await fetch(base+"cli/scan");
   assert.equal(fs.realpathSync(scan.headers.get("x-home")), fs.realpathSync(home));
@@ -127,6 +147,7 @@ async function check() {
         const main = page.locator("main");
         await main.getByRole("navigation",{name:japanese ? "よく使う操作" : "Common tasks"}).waitFor();
         assert.equal(await page.locator("html").getAttribute("lang"), locale.split("-")[0]);
+        await checkInspector(page, japanese, width, variant);
         const dimensions = () => main.evaluate(e => [e.clientWidth,e.scrollWidth,e.getBoundingClientRect().x]);
         const [initial,,x] = await dimensions();
         for (const route of routes) {

@@ -17,6 +17,7 @@ English · [日本語](CHANGELOG.ja.md)
 ### Fixed
 
 - Confirming or canceling text conversion with a Japanese input method no longer saves a profile early or clears a search.
+- The machine inspector’s close button stays accessible when you scroll in a small window.
 - Deploying the gateway to Vercel no longer fails on repository files that Vercel leaves out of the upload.
 
 ## [1.0.0] - 2027-01-01
