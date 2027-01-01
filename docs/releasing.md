@@ -103,6 +103,8 @@ Installed copies see the release at their next check.
 
 `.github/workflows/release.yml` runs the same steps when a `v*` tag is pushed, or by hand for an existing tag. Use either the workflow or `scripts/publish.sh`, not both. Every workflow job is skipped while the repository is private. The workflow builds both Mac versions and both Linux versions in one job, which can take a few hours. The versions and checksums of `zig` and `cargo-zigbuild` are pinned in that file.
 
+The upstream `release` environment accepts only tags. To retry a transient failure, select the release tag as the workflow ref and enter the same tag as the input. If the workflow itself needs a fix, merge the correction and prepare a new patch version. Keep the previous tag in place and carry any unpublished notes forward.
+
 Store the contents of the signing key as the secret `NIKOTHINE_SIGNING_KEY`, preferably in the `release` environment:
 
 ```sh
