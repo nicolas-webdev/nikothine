@@ -2259,7 +2259,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nikothine-cli"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2270,7 +2270,7 @@ dependencies = [
 
 [[package]]
 name = "nikothine-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "nikothine-desktop"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "nikothine-core",
