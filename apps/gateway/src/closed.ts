@@ -1,9 +1,14 @@
 import type { ConfigProblem } from "./config";
+import { acceptedLanguages, messages, resolveLocale, type Locale } from "./i18n";
+import { notice } from "./i18n/notice";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const prose = (s: string) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 
 export const DOCS_URL = "https://nicolas-webdev.github.io/nikothine/docs/gateway";
+
+/** Server-rendered pages follow the browser; there is no choice to remember here. */
+export const requestLocale = (req: Request): Locale => resolveLocale(null, acceptedLanguages(req.headers.get("accept-language")));
 
 /** Whether a browser is asking for a page, rather than a program for the API. */
 export function wantsPage(req: Request) {
@@ -13,27 +18,35 @@ export function wantsPage(req: Request) {
   return (req.headers.get("accept") ?? "").includes("text/html");
 }
 
-export function closedPage(problems: ConfigProblem[]) {
+export function closedPage(problems: ConfigProblem[], locale: Locale = "en") {
+  const to = messages(locale);
+  const t = to.setup;
+  /** One part of a problem. A sentence without a translation stays as thrown, marked as English. */
+  const part = (tag: "strong" | "p", text: string, cls = "") => {
+    const shown = notice(text, to);
+    const lang = locale !== "en" && shown === text && / /.test(text) ? ` lang="en"` : "";
+    return `<${tag}${cls}${lang}>${tag === "p" ? prose(shown) : esc(shown)}</${tag}>`;
+  };
   const list = problems.length
-    ? `<p class="muted">Your gateway is deployed, but it stays closed until ${problems.length === 1 ? "this is" : "these are"} fixed.</p>
-<ul class="card problems">${problems.map((p) => `<li class="row"><div class="grow wrap"><strong>${esc(p.name)}</strong><p>${prose(p.problem)}</p><p class="muted small">${prose(p.fix)}</p></div></li>`).join("")}</ul>
-<h2>How to fix it</h2>
+    ? `<p class="muted">${t.closed(problems.length)}</p>
+<ul class="card problems">${problems.map((p) => `<li class="row"><div class="grow wrap">${part("strong", p.name)}${part("p", p.problem)}${part("p", p.fix, ' class="muted small"')}</div></li>`).join("")}</ul>
+<h2>${t.howTo}</h2>
 <ol class="steps">
-<li>Open this project on <a href="https://vercel.com/dashboard" rel="noreferrer">Vercel</a>, then <strong>Settings → Environment Variables</strong>.</li>
-<li>Make the changes above.</li>
-<li>Open <strong>Deployments</strong>, choose <strong>Redeploy</strong> on the latest production deployment, and reload this page. Changes apply only to new deployments.</li>
+${t.steps.map((step) => `<li>${step}</li>`).join("\n")}
 </ol>`
-    : `<p class="muted">The gateway couldn't start. Check the function logs of this project on Vercel, then redeploy.</p>`;
-  return frame("Finish setting up", problems.length ? "Finish setting up your gateway" : "The gateway isn't available", `${list}
-<p class="small muted"><a href="${DOCS_URL}">Read the gateway guide</a></p>`);
+    : `<p class="muted">${t.couldNotStart}</p>`;
+  return frame(locale, t.title, problems.length ? t.heading : t.unavailable, `${list}
+<p class="small muted"><a href="${DOCS_URL}">${t.guide}</a></p>`);
 }
 
-export function previewPage(production: string | null) {
-  return frame("Preview deployment", "This is a preview deployment", `<p class="muted">The gateway runs only in Production, so previews never touch your live data.</p>
-${production ? `<p><a class="button primary" href="${esc(production)}/">Open your gateway</a></p>` : `<p class="muted">Open the production address of this project instead.</p>`}`);
+export function previewPage(production: string | null, locale: Locale = "en") {
+  const t = messages(locale).setup;
+  return frame(locale, t.previewTitle, t.previewHeading, `<p class="muted">${t.previewText}</p>
+${production ? `<p><a class="button primary" href="${esc(production)}/">${t.openGateway}</a></p>` : `<p class="muted">${t.openProduction}</p>`}`);
 }
 
-function frame(title: string, heading: string, body: string) {
-  return `<!doctype html><html lang="en" class="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><title>${title} · nikothine gateway</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/app.css"></head><body><div class="login"><div class="panel stack setup"><div class="brand"><img src="/favicon.svg" alt="" width="24" height="24">nikothine gateway</div><h1>${heading}</h1>
+function frame(locale: Locale, title: string, heading: string, body: string) {
+  const name = messages(locale).title;
+  return `<!doctype html><html lang="${locale}" class="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><title>${title} · ${name}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/app.css"></head><body><div class="login"><div class="panel stack setup"><div class="brand"><img src="/favicon.svg" alt="" width="24" height="24">${name}</div><h1>${heading}</h1>
 ${body}</div></div></body></html>`;
 }

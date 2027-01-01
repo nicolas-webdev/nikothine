@@ -39,6 +39,7 @@ const COMMANDS: &[&str] = &[
     "open_gateway",
     "run_in_terminal",
     "open_agent",
+    "set_language",
     "show_status",
     "take_install_link",
     "set_profile_menu",

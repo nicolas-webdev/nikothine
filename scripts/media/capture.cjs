@@ -1,5 +1,5 @@
 // Captures the product screenshots in light and dark at 2x.
-// Usage: node scripts/media/capture.cjs [name...]   (see scripts/media/README.md)
+// Usage: node scripts/media/capture.cjs [--lang=ja] [name...]   (see scripts/media/README.md)
 const fs = require("node:fs");
 const path = require("node:path");
 const { out, optimize } = require("./lib.cjs");
@@ -41,7 +41,9 @@ function inspect(bad) {
   return problems;
 }
 
-async function shoot(page, file) {
+async function shoot(page, file, language) {
+  const actual = await page.locator("html").getAttribute("lang");
+  if (actual !== language) throw new Error(`Expected ${language}, got ${actual} for ${path.basename(file)}`);
   await page.mouse.move(1279, 799);
   await page.evaluate(() => document.activeElement?.blur?.());
   await page.waitForTimeout(150);
@@ -55,14 +57,17 @@ async function shoot(page, file) {
 (async () => {
   const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const want = (n) => !only.length || only.includes(n);
-  const s = await start();
+  const language = process.argv.find((a) => a.startsWith("--lang="))?.slice(7) ?? "en";
+  if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/.test(language)) throw new Error("Invalid language");
+  const folder = language === "en" ? "assets/screenshots" : `assets/screenshots/${language}`;
+  const s = await start({ language });
   for (const theme of ["light", "dark"]) {
     const suffix = theme === "dark" ? "-dark" : "";
     const page = await s.open(theme);
-    for (const [name, route] of Object.entries(SHOTS)) if (want(name)) { await go(s, page, route); await shoot(page, out("assets/screenshots", `${name}${suffix}.png`)); }
+    for (const [name, route] of Object.entries(SHOTS)) if (want(name)) { await go(s, page, route); await shoot(page, out(folder, `${name}${suffix}.png`), language); }
     const d = await s.dashboard(theme);
-    const dash = async (route, file) => { await d.goto(`${s.gw}/${route}`); await d.waitForLoadState("networkidle"); await d.waitForTimeout(500); await shoot(d, file); };
-    if (want("dashboard")) await dash("connectors", out("assets/screenshots", `dashboard${suffix}.png`));
+    const dash = async (route, file) => { await d.goto(`${s.gw}/${route}`); await d.waitForLoadState("networkidle"); await d.waitForTimeout(500); await shoot(d, file, language); };
+    if (want("dashboard")) await dash("connectors", out(folder, `dashboard${suffix}.png`));
     await page.context().close();
     await d.context().close();
   }

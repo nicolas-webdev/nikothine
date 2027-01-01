@@ -38,7 +38,9 @@ export function slugify(text) {
 export function truncate(text, max = 160) {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
-  return cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).replace(/[,;:.\s]+$/, "") + "…";
+  // Japanese has few spaces, so it also breaks after its punctuation.
+  const at = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("。") + 1, cut.lastIndexOf("、") + 1);
+  return cut.slice(0, Math.max(at, max * 0.6)).replace(/[,;:.、。\s]+$/, "") + "…";
 }
 
 export const list = (items) =>

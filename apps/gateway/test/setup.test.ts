@@ -128,7 +128,7 @@ describe("versions", () => {
   });
 
   it("follows the copy rules", () => {
-    for (const f of ["README.md", "src/closed.ts", "src/ui/main.ts", "src/ui/account.ts", "src/ui/commands.ts", "src/catalog.ts", "scripts/deploy.mjs"]) {
+    for (const f of ["README.md", "src/closed.ts", "src/ui/main.ts", "src/ui/account.ts", "src/ui/commands.ts", "src/i18n/en.ts", "src/i18n/ja.ts", "src/catalog.ts", "scripts/deploy.mjs"]) {
       expect(read(f), f).not.toContain("—");
       expect(read(f), f).not.toMatch(/\bCursor\b|seamless|effortless|supercharge/i);
     }

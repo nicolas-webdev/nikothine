@@ -1,4 +1,5 @@
 import type { CatalogEntry } from "../catalog";
+import { m } from "../i18n";
 
 export function connectCommands(entry: CatalogEntry | null, v: { project: string | null; team: string | null }, given = "", own = false) {
   const team = v.team ? ` --scope ${v.team}` : "";
@@ -24,11 +25,11 @@ export interface ClientHelp {
 export function clientHelp(origin: string): ClientHelp[] {
   const url = `${origin}/mcp`;
   return [
-    { id: "claude", name: "Claude", steps: "In Claude, open Settings → Connectors, choose Add custom connector and paste the URL. For Claude Code, run:", code: `claude mcp add --transport http nikothine ${url}` },
-    { id: "chatgpt", name: "ChatGPT", steps: "In ChatGPT, open Settings → Apps & Connectors. Turn on developer mode under Advanced settings, create a connector, paste the URL and choose OAuth." },
-    { id: "grok", name: "Grok Build", steps: "Add this to ~/.grok/config.toml, then sign in from Grok Build's MCP settings.", code: `[mcp_servers.nikothine]\nurl = "${url}"` },
-    { id: "vscode", name: "VS Code", steps: "Run this in a terminal, then start the server from MCP: List Servers.", code: `code --add-mcp '${JSON.stringify({ name: "nikothine", type: "http", url })}'`, link: { label: "Add to VS Code", href: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "nikothine", type: "http", url }))}` } },
-    { id: "nikothine", name: "nikothine", steps: "Connects every coding agent on a Mac or Linux computer at once. Run this there and approve the pairing here:", code: `nikothine gateway connect ${origin}` },
+    { id: "claude", name: "Claude", steps: m.apps.claude, code: `claude mcp add --transport http nikothine ${url}` },
+    { id: "chatgpt", name: "ChatGPT", steps: m.apps.chatgpt },
+    { id: "grok", name: "Grok Build", steps: m.apps.grok, code: `[mcp_servers.nikothine]\nurl = "${url}"` },
+    { id: "vscode", name: "VS Code", steps: m.apps.vscode, code: `code --add-mcp '${JSON.stringify({ name: "nikothine", type: "http", url })}'`, link: { label: m.apps.addToVscode, href: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "nikothine", type: "http", url }))}` } },
+    { id: "nikothine", name: "nikothine", steps: m.apps.nikothine, code: `nikothine gateway connect ${origin}` },
   ];
 }
 
@@ -46,8 +47,8 @@ export function ordered(list: CatalogEntry[]) {
 
 export function howItConnects(e: CatalogEntry) {
   const k = e.auth[0];
-  if (k === "none") return "No sign-in needed";
-  if (k === "bearer") return "API key";
-  if (k === "vercel-connect") return "Vercel Connect";
-  return e.oauth?.manual ? "Your own OAuth app" : "Sign in";
+  if (k === "none") return m.how.none;
+  if (k === "bearer") return m.how.bearer;
+  if (k === "vercel-connect") return m.how.connect;
+  return e.oauth?.manual ? m.how.manual : m.how.oauth;
 }

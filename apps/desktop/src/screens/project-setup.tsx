@@ -1,3 +1,4 @@
+import { errorMessage } from "../engine-messages";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { desktop, useMachine } from "../api";
@@ -5,13 +6,14 @@ import type { Data } from "../app";
 import { Failed, PreviewBox } from "../preview";
 import type { Preview, Receipt } from "../types";
 import { Button, Notice, Path, Title } from "../ui";
+import { backendText, t } from "../i18n";
 
 type Preferences = { plan: boolean; tests: boolean };
 type Project = { path: string; current: Preferences };
 
 const options = [
-  ["plan", "Plan before editing", "Ask Claude to wait for your approval before editing files."],
-  ["tests", "Check the changes", "Ask Claude to run relevant tests and report failures or skipped checks."],
+  ["plan", t("Plan before editing"), t("Ask Claude to wait for your approval before editing files.")],
+  ["tests", t("Check the changes"), t("Ask Claude to run relevant tests and report failures or skipped checks.")],
 ] as const;
 
 export function ProjectSetup({ data }: { data: Data }) {
@@ -40,7 +42,7 @@ export function ProjectSetup({ data }: { data: Data }) {
         setWanted(selected.current);
       }
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     } finally {
       setPending(false);
     }
@@ -52,11 +54,11 @@ export function ProjectSetup({ data }: { data: Data }) {
     try {
       const plan = await invoke<Preview>("preview_project", { session, wanted });
       if (plan.edits.length !== 1 || plan.edits[0]?.path !== project?.path) {
-        throw new Error("The project changed. Choose it again.");
+        throw new Error(t("The project changed. Choose it again."));
       }
       setPreview(plan);
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     } finally {
       setPending(false);
     }
@@ -72,25 +74,25 @@ export function ProjectSetup({ data }: { data: Data }) {
   return (
     <div className="mx-auto w-full max-w-[820px] space-y-4">
       <Title
-        about="Give Claude Code instructions for one Git checkout on this Mac. Your global instructions stay the same."
+        about={t("Give Claude Code instructions for one Git checkout on this Mac. Your global instructions stay the same.")}
         aside={available && (
           <Button main={!project} icon="folder" disabled={busy} onClick={choose}>
-            {project ? "Change project…" : "Choose a project…"}
+            {project ? t("Change project…") : t("Choose a project…")}
           </Button>
         )}
       >
-        Project setup
+        {t("Project setup")}
       </Title>
       {!available && (
-        <Notice title="Local projects only">
-          {destination ? "Switch to This Mac to choose a repository." : "Open the desktop app to select a repository."}
+        <Notice title={t("Local projects only")}>
+          {destination ? t("Switch to This Mac to choose a repository.") : t("Open the desktop app to select a repository.")}
         </Notice>
       )}
       <section className="panel overflow-hidden text-[13px] leading-5">
         <header className="bg-side px-4 py-3">
-          <h2 className="font-semibold">Claude Code · Project instructions</h2>
+          <h2 className="font-semibold">{t("Claude Code · Project instructions")}</h2>
           <div className="mt-1 text-soft">
-            {project ? <Path>{project.path}</Path> : "Choose the root of a Git repository to review CLAUDE.local.md."}
+            {project ? <Path>{project.path}</Path> : t("Choose the root of a Git repository to review CLAUDE.local.md.")}
           </div>
         </header>
         {options.map(([key, label, detail]) => (
@@ -111,23 +113,22 @@ export function ProjectSetup({ data }: { data: Data }) {
         ))}
       </section>
       <p className="text-[13px] leading-5 text-soft">
-        Only the marked instructions in CLAUDE.local.md change. The preview hides your existing notes.
-        Check your Git ignore rules before committing. You can undo the change from Activity → History.
+        {t("Only the marked instructions in CLAUDE.local.md change. The preview hides your existing notes. Check your Git ignore rules before committing. You can undo the change from Activity → History.")}
       </p>
       {preview && <PreviewBox look={{ preview }} home={data.home} />}
       {project && (
         <div className="flex justify-end gap-2">
           {preview ? (
             <>
-              <Button disabled={busy} onClick={() => setPreview(null)}>Cancel</Button>
-              <Button main disabled={busy} onClick={apply}>Apply to this project</Button>
+              <Button disabled={busy} onClick={() => setPreview(null)}>{t("Cancel")}</Button>
+              <Button main disabled={busy} onClick={apply}>{t("Apply to this project")}</Button>
             </>
           ) : (
-            <Button main disabled={busy || !changed} onClick={review}>Preview changes</Button>
+            <Button main disabled={busy || !changed} onClick={review}>{t("Preview changes")}</Button>
           )}
         </div>
       )}
-      {failure && <Failed>{failure}</Failed>}
+      {failure && <Failed>{backendText(failure)}</Failed>}
     </div>
   );
 }

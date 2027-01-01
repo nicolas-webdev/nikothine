@@ -1,3 +1,4 @@
+import { checkLocales } from "./lint-locales.mjs";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -96,3 +97,4 @@ checkArt();
 checkIcons();
 checkDocs();
 checkHelpers();
+checkLocales(src, sources);

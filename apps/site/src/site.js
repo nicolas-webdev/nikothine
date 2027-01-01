@@ -1,9 +1,29 @@
 import { motion } from "./motion.js";
-import { search, snippet } from "./search.js";
+import { search, snippet, terms } from "./search.js";
+import { messagesFor } from "./i18n.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = document.documentElement;
+
+// One 404.html answers every miss. Under another language it shows that
+// language's page, before anything below looks at the document.
+const lost = document.body.classList.contains("is-lost") && root.lang === "en"
+  && $$("[data-lang-switch]").find((a) => location.pathname.startsWith(a.pathname));
+if (lost) {
+  try {
+    const response = await fetch(new URL("404.html", lost.href));
+    if (response.ok) {
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      for (const part of ["body > .skip", "body > header", "body > main", "body > footer"]) $(part)?.replaceWith($(part, page));
+      root.lang = page.documentElement.lang;
+      document.title = page.title;
+    }
+  } catch {
+    // The English page stays, and it links to the other languages.
+  }
+}
+const text = messagesFor(root.lang);
 
 function announce(text) {
   const el = $("[data-announce]");
@@ -35,17 +55,35 @@ if (toggle) {
     if (next === system) delete root.dataset.theme;
     else root.dataset.theme = next;
     syncPictures();
-    announce(`${next === "dark" ? "Dark" : "Light"} theme`);
+    announce(next === "dark" ? text.darkTheme : text.lightTheme);
   });
 }
 
-// Copy buttons
-async function copy(text) {
+// The language switch keeps the reader at the same place. Headings of the docs
+// name their counterpart; ids written by the templates are the same everywhere.
+const switches = $$("[data-lang-switch]").map((a) => [a, a.getAttribute("href")]);
+function keepPlace() {
+  let id = "";
   try {
-    await navigator.clipboard.writeText(text);
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {}
+  const at = id && document.getElementById(id);
+  const fallback = at && /^H[1-6]$/.test(at.tagName) && at.closest(".prose") ? "" : id;
+  for (const [a, href] of switches) {
+    const other = at && (at.getAttribute("data-alt-" + a.hreflang) ?? fallback);
+    a.setAttribute("href", other ? `${href}#${encodeURIComponent(other)}` : href);
+  }
+}
+addEventListener("hashchange", keepPlace);
+keepPlace();
+
+// Copy buttons
+async function copy(value) {
+  try {
+    await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    const area = Object.assign(document.createElement("textarea"), { value: text, className: "sr" });
+    const area = Object.assign(document.createElement("textarea"), { value, className: "sr" });
     document.body.append(area);
     area.select();
     const ok = document.execCommand("copy");
@@ -57,15 +95,14 @@ for (const btn of $$("[data-copy]")) {
   btn.hidden = false;
   let timer;
   btn.addEventListener("click", async () => {
-    const text = btn.dataset.copy || btn.parentElement.querySelector("code").textContent;
-    const ok = await copy(text);
+    const ok = await copy(btn.dataset.copy || btn.parentElement.querySelector("code").textContent);
     btn.classList.toggle("done", ok);
-    if (btn.classList.contains("copy")) btn.textContent = ok ? "Copied" : "Press ⌘C";
-    announce(ok ? "Copied to clipboard" : "Could not copy");
+    if (btn.classList.contains("copy")) btn.textContent = ok ? text.copiedButton : text.pressCopy;
+    announce(ok ? text.copied : text.copyFailed);
     clearTimeout(timer);
     timer = setTimeout(() => {
       btn.classList.remove("done");
-      if (btn.classList.contains("copy")) btn.textContent = "Copy";
+      if (btn.classList.contains("copy")) btn.textContent = text.copy;
     }, 1800);
   });
 }
@@ -76,6 +113,7 @@ for (const d of $$("details.menu, details.side-m")) {
     if (d.open && (!d.contains(e.target) || e.target.closest("a"))) d.open = false;
   });
   d.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape" && d.open) {
       d.open = false;
       $("summary", d).focus();
@@ -92,6 +130,12 @@ for (const box of $$("[data-video]")) {
   play.addEventListener("click", () => {
     play.hidden = true;
     video.controls = true;
+    // WebKit can leave every track disabled even with a default subtitle.
+    // Honor any selection already made by the browser or the viewer.
+    const subtitles = $("track[default]", video);
+    if (subtitles && !Array.from(video.textTracks).some((track) => track.mode === "showing")) {
+      subtitles.track.mode = "showing";
+    }
     video.focus();
     video.play()?.catch(() => {});
   });
@@ -140,10 +184,10 @@ if (dialog) {
     items[active].scrollIntoView({ block: "nearest" });
   };
 
-  const highlight = (el, text, q) => {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    if (!terms.length) return (el.textContent = text);
-    text.split(new RegExp(`(${terms.join("|")})`, "gi")).forEach((part, i) => {
+  const highlight = (el, value, q) => {
+    const found = terms(q).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!found.length) return (el.textContent = value);
+    value.split(new RegExp(`(${found.join("|")})`, "gi")).forEach((part, i) => {
       if (i % 2) el.append(Object.assign(document.createElement("mark"), { textContent: part }));
       else el.append(part);
     });
@@ -155,7 +199,7 @@ if (dialog) {
       data = await load();
     } catch {
       index = undefined;
-      status.textContent = "Search could not load. Try again.";
+      status.textContent = text.searchFailed;
       return;
     }
     const q = input.value.trim();
@@ -169,15 +213,15 @@ if (dialog) {
         const title = document.createElement("strong");
         highlight(title, e.s || e.t, q);
         if (e.s) title.append(Object.assign(document.createElement("em"), { textContent: e.t }));
-        const text = document.createElement("span");
-        highlight(text, snippet(e.x, q), q);
-        a.append(title, text);
+        const excerpt = document.createElement("span");
+        highlight(excerpt, snippet(e.x, q), q);
+        a.append(title, excerpt);
         a.addEventListener("click", () => dialog.close());
         li.append(a);
         return li;
       }),
     );
-    status.textContent = !q ? "" : hits.length ? `${hits.length} result${hits.length === 1 ? "" : "s"}` : `Nothing found for “${q}”.`;
+    status.textContent = !q ? "" : hits.length ? text.results(hits.length) : text.nothingFound(q);
     status.classList.toggle("sr", hits.length > 0);
     select(0);
   };
@@ -194,6 +238,8 @@ if (dialog) {
   }
   input.addEventListener("input", run);
   input.addEventListener("keydown", (e) => {
+    // While an input method is composing, Return and the arrows belong to it.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       select(active + (e.key === "ArrowDown" ? 1 : -1));
@@ -207,6 +253,7 @@ if (dialog) {
   });
   dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
   addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
     if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
       e.preventDefault();

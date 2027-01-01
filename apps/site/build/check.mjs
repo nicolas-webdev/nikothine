@@ -41,6 +41,22 @@ for (const f of files) {
   }
 }
 
+// The Japanese copy spells the shared terms one way, as the app and docs do.
+for (const f of ["build/locales/ja.mjs", "src/i18n.js"]) {
+  const text = fs.readFileSync(path.join(siteRoot, f), "utf8");
+  for (const [re, term] of [
+    [/サーバ(?!ー)/, "サーバー"],
+    [/コネクター/, "コネクタ"],
+    [/MCPサーバー/, "MCP サーバー"],
+    [/インストーラ(?!ー)/, "インストーラー"],
+    [/コンピュータ(?!ー)/, "コンピューター"],
+    [/ブラウザ(?!ー)/, "ブラウザー"],
+    [/Apple ?シリコン/, "Apple silicon"],
+  ]) {
+    if (re.test(text)) errors.push(`${f}: write ${term}`);
+  }
+}
+
 if (/frame-ancestors|report-uri|sandbox/.test(csp)) errors.push("build/config.mjs: browsers ignore that CSP directive in a meta tag");
 if (!/^\d+\.\d+\.\d+/.test(site.version)) errors.push(`bad version ${site.version}`);
 

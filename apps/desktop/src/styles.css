@@ -117,6 +117,12 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
+  :lang(ja) {
+    line-break: strict;
+  }
+  html:lang(ja) body {
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif;
+  }
   ::selection {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
   }

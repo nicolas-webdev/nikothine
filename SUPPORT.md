@@ -1,5 +1,7 @@
 # Support
 
+English · [日本語](SUPPORT.ja.md)
+
 ## Find an answer
 
 - [Getting started](docs/getting-started.md) for installation and first launch.

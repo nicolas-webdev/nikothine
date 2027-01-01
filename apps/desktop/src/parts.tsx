@@ -1,3 +1,4 @@
+import { backendText, t } from "./i18n";
 import type { Data } from "./app";
 import { type Issue, wayOut } from "./issues";
 import antigravity from "./logos/antigravity.svg";
@@ -64,7 +65,7 @@ export function IssueRows({ issues }: { issues: Issue[] }) {
             <span className={`grid size-7 shrink-0 place-items-center rounded-[8px] ${issue.effect === "blocks" ? "bg-blocked/12" : "bg-limited/12"}`}>
               <IssueMark issue={issue} className="size-3" />
             </span>
-            <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">{issue.title}</span>
+            <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">{backendText(issue.title)}</span>
             {issue.fix && <span className="order-last col-start-2 shrink-0 text-[13px] text-soft @min-[600px]:order-none">{wayOut(issue)}</span>}
             <Logos agents={issue.agents} />
             <Icon name="next" className="hidden size-3.5 shrink-0 text-soft/60 transition-[color,translate] group-hover:text-ink motion-safe:group-hover:translate-x-0.5 @min-[600px]:block" />
@@ -92,7 +93,7 @@ export function TokenCount({ count, percent }: { count: number | undefined; perc
         {percent !== null && <span className="block h-full rounded-full bg-accent/75" style={{ width: `${Math.max(2, Math.min(100, percent))}%` }} />}
       </span>
       <span className={`min-w-11 text-right tabular-nums ${count === undefined ? "text-soft" : ""}`}>
-        {count === undefined ? "unknown" : number(count)}
+        {count === undefined ? t("unknown") : number(count)}
       </span>
     </>
   );

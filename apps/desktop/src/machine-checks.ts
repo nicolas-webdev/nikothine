@@ -6,6 +6,7 @@ import type { Destination, Inventory } from "./types";
 import { fingerprint } from "./kept";
 import { plural } from "./words";
 import { storage } from "./storage";
+import { t } from "./i18n";
 
 export type Check = {
   at: Date;
@@ -28,12 +29,12 @@ export function comparisonResult(left: Inventory, right: Inventory): Check {
 }
 
 export function comparisonWords(check: Check): string {
-  if (check.status === "failed") return "Couldn’t compare";
-  if (check.status === "incomplete") return "Incomplete scan";
-  if (check.status === "empty") return "Nothing to compare";
+  if (check.status === "failed") return t("Couldn’t compare");
+  if (check.status === "incomplete") return t("Incomplete scan");
+  if (check.status === "empty") return t("Nothing to compare");
   const { differences, unverified } = check;
-  if (!differences && !unverified) return "Items matched";
-  return [differences && plural(differences, "difference"), unverified && `${unverified} unverified`].filter(Boolean).join(" · ");
+  if (!differences && !unverified) return t("Items matched");
+  return [differences && plural(differences, "difference"), unverified && t("{count} unverified", { count: unverified })].filter(Boolean).join(" · ");
 }
 
 const DAY = 86_400_000;
@@ -44,11 +45,11 @@ export function stale(check: Check) {
 
 export function checkAge(at: Date) {
   const minutes = Math.floor((Date.now() - at.getTime()) / 60_000);
-  if (minutes < 0) return "Check clock";
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} hr ago`;
-  return `${plural(Math.floor(minutes / 1440), "day")} ago`;
+  if (minutes < 0) return t("Check clock");
+  if (minutes < 1) return t("Just now");
+  if (minutes < 60) return t("{count} min ago", { count: minutes });
+  if (minutes < 1440) return t("{count} hr ago", { count: Math.floor(minutes / 60) });
+  return t("{days} ago", { days: plural(Math.floor(minutes / 1440), "day") });
 }
 
 export function machineStatus(results: (Check | undefined)[]) {
@@ -58,11 +59,14 @@ export function machineStatus(results: (Check | undefined)[]) {
   const needs = checked.filter(r => !stale(r) && (r.status !== "compared" || r.differences || r.unverified)).length;
   const missed = results.length - checked.length;
   const latest = new Date(Math.max(...checked.map(r => r.at.getTime())));
-  const status = [expired && `${expired} stale`, needs && `${needs} to review`, missed && `${missed} unchecked`];
+  const status = [expired && t("{count} stale", { count: expired }), needs && t("{count} to review", { count: needs }), missed && t("{count} unchecked", { count: missed })];
+  const age = { age: checkAge(latest) };
   return {
-    status: expired || needs ? status.filter(Boolean).join(" · ") : `${checked.length} of ${results.length} checked`,
+    status: expired || needs ? status.filter(Boolean).join(" · ") : t("{checked} of {total} checked", { checked: checked.length, total: results.length }),
     needs: needs + expired,
-    about: `Last check · ${checkAge(latest)}. ${expired ? "Check again for current results." : needs ? "Review differences and incomplete checks." : "Compared items matched."}`,
+    about: expired ? t("Last check · {age}. Check again for current results.", age)
+      : needs ? t("Last check · {age}. Review differences and incomplete checks.", age)
+      : t("Last check · {age}. Compared items matched.", age),
   };
 }
 

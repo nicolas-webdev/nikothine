@@ -1,5 +1,7 @@
 # Contributing to nikothine
 
+English · [日本語](CONTRIBUTING.ja.md)
+
 Thanks for helping. Bug reports, documentation fixes and code are all welcome. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Report a bug or suggest an idea
@@ -70,6 +72,10 @@ Add a test for each bug fix and new behavior. To try the interface against a dis
 ## Documentation
 
 User docs live in `docs/` and are published on the website. Each page starts with one `# Title` and a one-paragraph summary. Link between pages with relative paths such as `sync.md#library`. Write plainly, keep the name lowercase and avoid em dashes.
+
+## Translations
+
+New translations and improvements to existing ones are welcome. The [localization guide](docs/localization.md) explains how to submit a translation.
 
 ## Pull requests
 

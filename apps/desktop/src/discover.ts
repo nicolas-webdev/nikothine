@@ -1,6 +1,7 @@
 import { readInstallLink } from "./install-link";
 import type { AgentId, NewServer, RepoSkill, Scan, ServerTarget, ServerWay } from "./types";
 import { isLoaded } from "./summary";
+import { backendText, language, t } from "./i18n";
 
 /** A server with a name to give it, and what only you can fill in. */
 export type Candidate = NewServer & { needs: string[] };
@@ -51,7 +52,7 @@ function fromJson(text: string): Found {
     const whole = /^\s*\{/.test(text) ? text : `{${text}}`;
     json = record(JSON.parse(whole));
   } catch {
-    return { kind: "wrong", why: "This is not complete JSON. Copy it again from the first { to the last }." };
+    return { kind: "wrong", why: t("This is not complete JSON. Copy it again from the first { to the last }.") };
   }
   const mcp = record(json.mcp);
   const all = [json.mcpServers, json.servers, mcp.servers, json.mcp].map(record).find((o) => Object.keys(o).length) ?? json;
@@ -71,7 +72,7 @@ function fromJson(text: string): Found {
     const target: ServerTarget = url ? { kind: "remote", url } : { kind: "program", command };
     return [{ name: plainName(name === "server" && url ? nameOf(url) : name), target, needs }];
   });
-  return servers.length ? { kind: "servers", servers } : { kind: "wrong", why: "There is no MCP server in this JSON." };
+  return servers.length ? { kind: "servers", servers } : { kind: "wrong", why: t("There is no MCP server in this JSON.") };
 }
 
 /** Splits a command as a shell does, for quotes only. `null` when it needs a real shell. */
@@ -112,11 +113,11 @@ export function understand(input: string): Found {
   if (/^nikothine:/i.test(text)) {
     const source = readInstallLink(text);
     return source ? { kind: "repo", ...source, skill: source.path.split("/").at(-1) || source.repo }
-      : { kind: "wrong", why: "This install link needs a GitHub repository, a skill folder and a full revision." };
+      : { kind: "wrong", why: t("This install link needs a GitHub repository, a skill folder and a full revision.") };
   }
   if (/^\{|^"[^"]+"\s*:\s*\{/.test(text)) return fromJson(text);
   if (/^(?:https?:\/\/)?(?:www\.)?github\.com\//i.test(text)) {
-    return fromGitHub(text) ?? { kind: "wrong", why: "This GitHub link does not lead to a repository or folder." };
+    return fromGitHub(text) ?? { kind: "wrong", why: t("This GitHub link does not lead to a repository or folder.") };
   }
   const listed = /^(?:https?:\/\/)?(?:www\.)?skills\.sh\/([^/\s]+)\/([^/\s?#]+)(?:\/([^/\s?#]+))?/i.exec(text);
   if (listed && REPO.test(`${listed[1]}/${listed[2]}`)) {
@@ -132,7 +133,7 @@ export function understand(input: string): Found {
     if (REPO.test(repo)) return { kind: "repo", repo, path: null, skill: skill ?? named ?? null };
     const found = fromGitHub(source);
     if (found?.kind === "repo") return { ...found, skill };
-    return { kind: "wrong", why: "Only skills on GitHub can be added this way." };
+    return { kind: "wrong", why: t("Only skills on GitHub can be added this way.") };
   }
   if (split && split[1] === "mcp" && split[2] === "add") return fromAdd(split.slice(3));
   if (/^https?:\/\/\S+$/i.test(text)) {
@@ -173,7 +174,7 @@ function fromAdd(rest: string[]): Found {
   const [name, ...more] = plain;
   if (!url && !command.length && /^https?:/i.test(more[0] ?? "")) url = more[0]!;
   if (!url && !command.length) command = more;
-  if (!name || (!url && !command.length)) return { kind: "wrong", why: "This command has no server in it." };
+  if (!name || (!url && !command.length)) return { kind: "wrong", why: t("This command has no server in it.") };
   const target: ServerTarget = url ? { kind: "remote", url } : { kind: "program", command };
   return { kind: "servers", servers: [{ name: plainName(name), target, needs }] };
 }
@@ -247,7 +248,11 @@ export const skillCommand = (repo: string, name: string) => `npx skills add ${qu
 
 export const skillPage = (repo: string, name: string) => `https://skills.sh/${repo}/${encodeURIComponent(name)}`;
 
+/** An engine error without its prefix or full stop. It is translated first, because some messages are known with the stop. */
+export const engineError = (error: unknown): string =>
+  backendText(String(error).replace(/^\s*error:\s*/i, "").trim()).replace(/[.。]$/, "");
+
 /** 12,345 becomes 12.3K. */
 export function brief(count: number): string {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(count);
+  return new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(count);
 }

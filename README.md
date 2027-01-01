@@ -7,6 +7,8 @@
 
 **One home for every coding agent's setup**
 
+English · [日本語](README.ja.md)
+
 [![Latest release](https://img.shields.io/github/v/release/nicolas-webdev/nikothine?color=1a7a51&label=release)](https://github.com/nicolas-webdev/nikothine/releases/latest)
 ![macOS 13+ on Apple silicon or Intel](https://img.shields.io/badge/macOS-13%2B-17191a)
 ![Linux CLI](https://img.shields.io/badge/Linux-CLI-17191a)

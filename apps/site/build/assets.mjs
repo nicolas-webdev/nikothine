@@ -116,6 +116,37 @@ export class Assets {
     if (dark && repoPath.startsWith("assets/screenshots/") && (this.has(dark) || !this.has(repoPath))) await this.prepare(dark);
   }
 
+  /**
+   * The screenshot a page in `code` shows for `repoPath`. A translated one in
+   * `assets/screenshots/<code>/` wins, but only as a complete light and dark
+   * pair, so that no page mixes languages between themes. English is the fallback.
+   */
+  localized(repoPath, code) {
+    if (code === "en") return repoPath;
+    const m = new RegExp(`^assets/screenshots/(?:${code}/)?([^/]+?)(-dark)?(\\.(?:png|jpe?g|webp))$`, "i").exec(repoPath);
+    if (!m) return repoPath;
+    const [, name, dark = "", ext] = m;
+    const shared = "assets/screenshots/";
+    const own = `${shared}${code}/`;
+    if (this.has(`${own}${name}${ext}`) && (this.has(`${own}${name}-dark${ext}`) || !this.has(`${shared}${name}-dark${ext}`))) {
+      return this.has(`${own}${name}${dark}${ext}`) ? `${own}${name}${dark}${ext}` : `${own}${name}${ext}`;
+    }
+    const fallback = `${shared}${name}${dark}${ext}`;
+    return this.has(fallback) ? fallback : repoPath;
+  }
+
+  /** The same assets, with the pictures of one language. */
+  for(code) {
+    const pick = (p) => this.localized(p, code);
+    return {
+      logo: this.logo,
+      isDir: this.isDir,
+      url: (p) => this.url(pick(p)),
+      image: (p, opts) => this.image(pick(p), opts),
+      shot: (name, opts) => this.image(pick(`assets/screenshots/${name}.png`), opts),
+    };
+  }
+
   url = (repoPath) => {
     const i = this.images.get(repoPath);
     return i ? (i.full ?? i.url) : null;
@@ -200,7 +231,16 @@ export class Assets {
     }
   }
 
-  async trailer() {
+  async trailer(locales) {
+    for (const { code } of locales) {
+      const source = `scripts/media/trailer/captions${code === "en" ? "" : "." + code}.srt`;
+      if (!this.has(source)) {
+        this.missing.push(source);
+        continue;
+      }
+      const cues = fs.readFileSync(this.abs(source), "utf8").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+      write(this.outDir, `media/trailer.${code}.vtt`, "WEBVTT\n\n" + cues);
+    }
     const ready = this.has(trailer.video) && this.has(trailer.poster);
     if (this.has(trailer.video)) {
       fs.mkdirSync(path.join(this.outDir, "media"), { recursive: true });

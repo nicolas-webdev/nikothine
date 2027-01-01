@@ -89,6 +89,7 @@ From the menu you can open problems, read again, [switch skill profiles](profile
 | --- | --- |
 | **App updates** | Update or roll back nikothine. See [updates](updates.md) |
 | **Appearance** | Follow macOS, Light or Dark |
+| **Display language** | Under **Settings → Appearance**. Choose Follow macOS, English or 日本語. This preference stays on this Mac |
 | **Command-line tools** | Shows each agent's version and prepares its update command. Grok Build and fx can also switch release channels. Commands run in Terminal and cannot be undone |
 | **File protection** | Under **Command-line tools**. Pick settings and instruction files that nikothine must never write. Undo and the agents themselves still can |
 | **Sync with GitHub** | Opens [GitHub sync](sync.md#sync-macs-through-github) |

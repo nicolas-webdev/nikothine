@@ -4,8 +4,10 @@ import { address } from "./machines";
 import type { Data } from "./app";
 import { Change } from "./edits";
 import { evidence } from "./evidence";
+import { backendText, rich, t } from "./i18n";
 import type { Issue } from "./issues";
 import { Copy } from "./open-agent";
+import { period } from "./preview";
 import { Logo } from "./parts";
 import { describe } from "./prompt";
 import type { AgentId, Proposal, Question, Scan, Step } from "./types";
@@ -86,7 +88,7 @@ function question({ scan, instructions, home }: Data, issue: Issue, agent: Agent
 /** A full stop, unless the text already ends with one. */
 function stop(text: string): string {
   const trimmed = text.trimEnd();
-  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+  return /[.!?…。！？]$/.test(trimmed) ? trimmed : `${trimmed}${period(trimmed)}`;
 }
 
 /** The bar under an agent that is still working. */
@@ -102,9 +104,9 @@ export function AskPart(props: Data & { issue: Issue; advisor: Advisor; heading(
   const asking = ask?.state === "asking";
   return (
     <>
-      {heading(destination ? `Ask an agent on ${address(destination)} for a proposal` : "Or let an agent propose a repair here")}
+      {heading(destination ? t("Ask an agent on {machine} for a proposal", { machine: address(destination) }) : t("Or let an agent propose a repair here"))}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <div role="radiogroup" aria-label="Agent" className="flex flex-wrap gap-1 rounded-[10px] bg-field p-1">
+        <div role="radiogroup" aria-label={t("Agent")} className="flex flex-wrap gap-1 rounded-[10px] bg-field p-1">
           {advisor.able.map((id) => (
             <label
               key={id}
@@ -128,16 +130,15 @@ export function AskPart(props: Data & { issue: Issue; advisor: Advisor; heading(
           disabled={asks.busy}
           onClick={() => advisor.agent && void asks.start(issue, question(props, issue, advisor.agent))}
         >
-          {asking ? "Asking…" : `Ask ${advisor.agent ? AGENT[advisor.agent] : "an agent"}`}
+          {asking ? t("Asking…") : t("Ask {agent}", { agent: advisor.agent ? AGENT[advisor.agent] : t("an agent") })}
         </Button>
       </div>
       <p className="mt-2.5 max-w-[62ch] text-[13px] leading-[18px] text-soft">
-        It gets this problem and the parts of the files that matter, and uses the plan you have with it. It cannot
-        change anything. You see its proposal here first. The file changes it proposes can be undone.
+        {t("It gets this problem and the parts of the files that matter, and uses the plan you have with it. It cannot change anything. You see its proposal here first. The file changes it proposes can be undone.")}
       </p>
       {asks.busy && !asking && (
         <p role="status" className="mt-2 text-[12px] leading-4 text-soft">
-          An agent is still working on another problem.
+          {t("An agent is still working on another problem.")}
         </p>
       )}
       {ask?.state === "failed" && (
@@ -146,7 +147,7 @@ export function AskPart(props: Data & { issue: Issue; advisor: Advisor; heading(
           className="mt-3 flex max-w-[62ch] items-start gap-2 rounded-[10px] border border-blocked/25 bg-blocked/5 px-3.5 py-2.5 text-[13px] leading-5 text-blocked"
         >
           <Icon name="warning" className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{stop(ask.error)}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{stop(backendText(ask.error))}</span>
         </p>
       )}
     </>
@@ -158,7 +159,7 @@ function Answer(props: { proposal: Proposal; home: string; heading(text: string)
   const { plan, commands, advice } = proposal;
   return (
     <>
-      {heading(`${AGENT[proposal.agent]} proposes`)}
+      {heading(t("{agent} proposes", { agent: AGENT[proposal.agent] }))}
       {proposal.summary && (
         <blockquote className="mb-3 max-w-[68ch] cursor-text rounded-[12px] bg-field px-4 py-3 text-[14px] leading-[22px] select-text">
           <Message>{proposal.summary}</Message>
@@ -168,7 +169,10 @@ function Answer(props: { proposal: Proposal; home: string; heading(text: string)
         <p key={skill} className="mb-3 flex max-w-[68ch] items-start gap-2 text-[13px] leading-5">
           <Mark state="gray" className="mt-[5px] size-2.5" />
           <span>
-            <b className="font-semibold">Turns off {skill}</b> in {list(agents.map((a) => AGENT[a]))}.
+            {rich("{change} in {agents}.", {
+              change: <b className="font-semibold">{t("Turns off {skill}", { skill })}</b>,
+              agents: list(agents.map((a) => AGENT[a])),
+            })}
           </span>
         </p>
       ))}
@@ -177,7 +181,7 @@ function Answer(props: { proposal: Proposal; home: string; heading(text: string)
       ))}
       {commands.length > 0 && (
         <>
-          {heading(commands.length === 1 ? "A command to run" : "Commands to run")}
+          {heading(commands.length === 1 ? t("A command to run") : t("Commands to run"))}
           {commands.map(({ command, why }) => (
             <div key={command} className="mb-3">
               {why && (
@@ -191,22 +195,23 @@ function Answer(props: { proposal: Proposal; home: string; heading(text: string)
           <p className="flex max-w-[68ch] items-start gap-2 text-[13px] leading-[18px] text-soft">
             <Icon name="info" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              An AI wrote {commands.length === 1 ? "this command" : "these commands"}. Read before you run. nikothine
-              cannot undo a command.
+              {commands.length === 1
+                ? t("An AI wrote this command. Read before you run. nikothine cannot undo a command.")
+                : t("An AI wrote these commands. Read before you run. nikothine cannot undo a command.")}
             </span>
           </p>
         </>
       )}
       {advice.length > 0 && (
         <>
-          {heading("Only you can do this")}
+          {heading(t("Only you can do this"))}
           <Lines all={advice} />
         </>
       )}
       {plan.refused.length > 0 && (
         <>
-          {heading("Left out by nikothine")}
-          <Lines all={plan.refused} />
+          {heading(t("Left out by nikothine"))}
+          <Lines all={plan.refused.map(backendText)} />
         </>
       )}
     </>
@@ -252,28 +257,28 @@ export function Command({ command }: { command: string }) {
               icon="copy"
               onClick={() =>
                 void navigator.clipboard.writeText(command).then(
-                  () => setSaid({ text: `Copied for ${address(destination)}.`, bad: false }),
-                  () => setSaid({ text: "Select the command to copy it.", bad: true }),
+                  () => setSaid({ text: t("Copied for {machine}.", { machine: address(destination) }), bad: false }),
+                  () => setSaid({ text: t("Select the command to copy it."), bad: true }),
                 )
               }
             >
-              Copy command
+              {t("Copy command")}
             </Button>
           ) : (
             <span className="flex flex-wrap gap-1.5 @min-[430px]:justify-end">
-              <Copy size="sm" icon="copy" text={command} title="Copy the command, to run it yourself">Copy</Copy>
+              <Copy size="sm" icon="copy" text={command} title={t("Copy the command, to run it yourself")}>{t("Copy")}</Copy>
               <Button
                 size="sm"
                 icon="terminal"
-                title="Opens a Terminal window with the command in it, where you can see what it does"
+                title={t("Opens a Terminal window with the command in it, where you can see what it does")}
                 onClick={() =>
                   void api.runInTerminal(command).then(
-                    () => setSaid({ text: "Opened in Terminal. Read again when it is done.", bad: false }),
-                    (error) => setSaid({ text: stop(String(error)), bad: true }),
+                    () => setSaid({ text: t("Opened in Terminal. Read again when it is done."), bad: false }),
+                    (error) => setSaid({ text: stop(backendText(String(error))), bad: true }),
                   )
                 }
               >
-                Run in Terminal
+                {t("Run in Terminal")}
               </Button>
             </span>
           )}
@@ -298,17 +303,17 @@ export function askFooter(data: Data, issue: Issue): { note: ReactNode; buttons:
   if (ask?.state === "asking") {
     return {
       note: <Waiting agent={ask.agent} since={ask.since} />,
-      buttons: <Button onClick={() => void asks.stop().catch(() => {})}>Stop</Button>,
+      buttons: <Button onClick={() => void asks.stop().catch(() => {})}>{t("Stop")}</Button>,
     };
   }
   if (ask?.state === "answered") {
     const { edits } = ask.proposal.plan;
-    const nothing = ask.proposal.commands.length > 0 ? "Read again after you run a command." : "There is nothing for nikothine to change.";
+    const nothing = ask.proposal.commands.length > 0 ? t("Read again after you run a command.") : t("There is nothing for nikothine to change.");
     return {
-      note: edits.length > 0 ? "The original is kept, so you can undo this." : nothing,
+      note: edits.length > 0 ? t("The original is kept, so you can undo this.") : nothing,
       buttons: (
         <>
-          <Button onClick={() => asks.drop(issue)}>Discard</Button>
+          <Button onClick={() => asks.drop(issue)}>{t("Discard")}</Button>
           {edits.length > 0 && (
             <Button
               main
@@ -316,7 +321,7 @@ export function askFooter(data: Data, issue: Issue): { note: ReactNode; buttons:
               onClick={() => void changes.accept(issue, ask.proposal).then(() => asks.drop(issue))}
             >
               <Icon name="check" className="size-3.5" />
-              {changes.busy ? "Applying…" : `Apply ${plural(edits.length, "change")}`}
+              {changes.busy ? t("Applying…") : t("Apply {changes}", { changes: plural(edits.length, "change") })}
             </Button>
           )}
         </>
@@ -338,8 +343,8 @@ function Waiting({ agent, since }: { agent: AgentId; since: number }) {
       <style>{PROGRESS}</style>
       <span role="status" className="block min-w-0">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0">{AGENT[agent]} is working on it.</span>
-          <span className="shrink-0 text-[12px] leading-4 text-soft tabular-nums">{seconds} s</span>
+          <span className="min-w-0">{t("{agent} is working on it.", { agent: AGENT[agent] })}</span>
+          <span className="shrink-0 text-[12px] leading-4 text-soft tabular-nums">{t("{seconds} s", { seconds })}</span>
         </span>
         <span aria-hidden className="mt-1.5 block h-1 overflow-hidden rounded-full bg-chosen">
           <span className="block h-full w-1/3 rounded-full bg-action motion-safe:animate-[ask-progress_1.4s_ease-in-out_infinite]" />

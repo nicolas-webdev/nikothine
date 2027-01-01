@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useMachine } from "./api";
 import type { Data } from "./app";
 import { Dialog, Part } from "./dialog";
-import { agentsWithSkill, skillCommand } from "./discover";
+import { agentsWithSkill, engineError, skillCommand } from "./discover";
 import { holding, itemKey, savePreference } from "./library";
 import { address } from "./machines";
 import { Copy } from "./open-agent";
-import { AgentPicker, Failed, PreviewBox, Warnings, plain, useLook } from "./preview";
+import { AgentPicker, Failed, PreviewBox, Warnings, period, useLook } from "./preview";
 import type { AgentId, Document, Edition, Warning } from "./types";
 import { Badge, Button, Icon } from "./ui";
 import { plural } from "./words";
+import { t } from "./i18n";
 
 /** Without a path, the repository has to be asked for it. */
 export type SkillSource = { repo: string; path: string | null; name: string; commit?: string };
@@ -58,11 +59,11 @@ export function InstallDialog(props: { data: Data; source: SkillSource; find(sou
         ? { op: "fetch_pinned", repo: source.repo, path, commit: source.commit }
         : { op: "fetch", repo: source.repo, path });
       if (source.commit && (document.upstream?.commit !== source.commit || document.upstream.repo !== source.repo || document.upstream.path !== path)) {
-        throw new Error("The returned revision differs from the shared link");
+        throw new Error(t("The returned revision differs from the shared link"));
       }
       const warnings = await api.library<Warning[]>({ op: "audit", document });
       return { document, warnings };
-    })().then((found) => live && setRead(found), (error) => live && setRead({ error: plain(error) }));
+    })().then((found) => live && setRead(found), (error) => live && setRead({ error: engineError(error) }));
     return () => { live = false; };
   }, [api, source.repo, source.path, source.name, source.commit, tries]);
 
@@ -106,53 +107,53 @@ export function InstallDialog(props: { data: Data; source: SkillSource; find(sou
       tile={<SkillTile name={source.name} size="lg" />}
       title={actualName}
       onClose={close}
-      confirm={chosen.length > 1 ? `Install in ${chosen.length} agents` : "Install"}
-      note={data.changes.busy ? "Another change is being made…" : !document ? "Nothing has changed." : !chosen.length ? "Choose at least one agent." : danger && !sure ? "Confirm that you read the risks." : "You can undo this."}
+      confirm={chosen.length > 1 ? t("Install in {count} agents", { count: chosen.length }) : t("Install")}
+      note={data.changes.busy ? t("Another change is being made…") : !document ? t("Nothing has changed.") : !chosen.length ? t("Choose at least one agent.") : danger && !sure ? t("Confirm that you read the risks.") : t("You can undo this.")}
       onConfirm={preview && !data.changes.busy && (!danger || sure) ? confirm : null}
     >
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[18px] text-soft">
         <span className="font-mono">{source.repo}</span>
-        {document?.upstream && <Badge>Version {document.upstream.commit.slice(0, 7)}</Badge>}
-        {share && <Copy text={share} size="sm" icon="share" title="Share the repository, folder and exact revision">Copy install link</Copy>}
+        {document?.upstream && <Badge>{t("Version {version}", { version: document.upstream.commit.slice(0, 7) })}</Badge>}
+        {share && <Copy text={share} size="sm" icon="share" title={t("Share the repository, folder and exact revision")}>{t("Copy install link")}</Copy>}
         {document && <Badge>{plural(files.length, "file")}</Badge>}
         {!destination && (
-          <button type="button" onClick={() => void api.openGitHub(source.repo)} className="font-medium text-accent hover:underline">Open on GitHub</button>
+          <button type="button" onClick={() => void api.openGitHub(source.repo)} className="font-medium text-accent hover:underline">{t("Open on GitHub")}</button>
         )}
       </p>
       {read === null && (
         <div role="status" className="mt-4 space-y-2.5">
-          <p className="flex items-center gap-2 text-[12px] text-soft"><Icon name="reload" className="size-3.5 spin-slow" />Reading the skill from GitHub…</p>
+          <p className="flex items-center gap-2 text-[12px] text-soft"><Icon name="reload" className="size-3.5 spin-slow" />{t("Reading the skill from GitHub…")}</p>
           <div aria-hidden className="skeleton-line h-3 w-4/5" />
           <div aria-hidden className="skeleton-line h-3 w-3/5" />
         </div>
       )}
       {read && "error" in read && (
         <div className="mt-4 space-y-3">
-          <Failed>{`${read.error}.`}</Failed>
+          <Failed>{`${read.error}${period(read.error)}`}</Failed>
           <p className="text-[13px] leading-[18px] text-soft">
-            {source.commit ? "Check access to the shared revision or ask for a new link."
-              : "nikothine installs only skills that it can show you completely as text. For others, the author’s own command works in a terminal."}
+            {source.commit ? t("Check access to the shared revision or ask for a new link.")
+              : t("nikothine installs only skills that it can show you completely as text. For others, the author’s own command works in a terminal.")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button icon="reload" onClick={() => again((n) => n + 1)}>Try again</Button>
-            {!source.commit && <Copy text={skillCommand(source.repo, source.name)}>Copy install command</Copy>}
+            <Button icon="reload" onClick={() => again((n) => n + 1)}>{t("Try again")}</Button>
+            {!source.commit && <Copy text={skillCommand(source.repo, source.name)}>{t("Copy install command")}</Copy>}
           </div>
         </div>
       )}
       {document && (
         <>
           {about && <p className="mt-2.5 max-w-[72ch] cursor-text text-[13px] leading-5 select-text">{about}</p>}
-          <Part>Safety check</Part>
+          <Part>{t("Safety check")}</Part>
           <Warnings warnings={warnings} />
           <details className="group/files mt-4 overflow-hidden rounded-[12px] border border-rule">
             <summary className="flex min-h-10 list-none items-center gap-2.5 px-3.5 text-[13px] font-medium hover:bg-hover [&::-webkit-details-marker]:hidden">
               <Icon name="file" className="size-4 text-soft" />
-              <span className="flex-1">Read the skill</span>
+              <span className="flex-1">{t("Read the skill")}</span>
               <Icon name="next" className="size-3.5 text-soft transition-transform group-open/files:rotate-90" />
             </summary>
             {files.length > 1 && (
               <div className="border-t border-rule p-2">
-                <select aria-label="File" value={file} onChange={(e) => setFile(e.target.value)} className="field-control w-full font-mono text-[12px]">
+                <select aria-label={t("File")} value={file} onChange={(e) => setFile(e.target.value)} className="field-control w-full font-mono text-[12px]">
                   {files.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </div>
@@ -164,21 +165,21 @@ export function InstallDialog(props: { data: Data; source: SkillSource; find(sou
           </div>
           {chosen.length > 0 && (
             <>
-              <Part>What changes</Part>
+              <Part>{t("What changes")}</Part>
               <PreviewBox look={look} home={data.home} brief />
             </>
           )}
           <label className="mt-4 flex items-start gap-2.5 text-[13px] leading-5">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-1 accent-(--action)" />
             <span>
-              Keep in the Library
-              <span className="block text-[12px] leading-4 text-soft">Then you can check for updates and give it to other agents and machines.</span>
+              {t("Keep in the Library")}
+              <span className="block text-[12px] leading-4 text-soft">{t("Then you can check for updates and give it to other agents and machines.")}</span>
             </span>
           </label>
           {danger && (
             <label className="mt-3 flex items-start gap-2.5 text-[13px] leading-5 font-medium text-blocked">
               <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-1 accent-(--blocked)" />
-              I read the flagged lines and trust this skill
+              {t("I read the flagged lines and trust this skill")}
             </label>
           )}
         </>

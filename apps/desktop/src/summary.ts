@@ -1,3 +1,4 @@
+import { backendText, t } from "./i18n";
 import { recorded } from "./insights";
 import type { AgentId, Cell, Colour, Effect, Entry, Instructions, Label, Scan, Skill, SkillCopy, Usage } from "./types";
 import { AGENT, LABEL, WHY, instructionProblem, offReason, originOf, sentence, skillProblem } from "./words";
@@ -74,7 +75,7 @@ function causes(cell: Cell): string[] {
 /** Why a cell is not green. */
 export function reasons(cell: Cell, home: string): string[] {
   const all = deciding(cell).flatMap(({ load, findings }) =>
-    load.state === "off" ? [offReason(load.reason, home)] : findings.map((f) => f.message),
+    load.state === "off" ? [offReason(load.reason, home)] : findings.map((f) => backendText(f.message)),
   );
   return [...new Set(all)];
 }
@@ -129,7 +130,7 @@ export function problems(scan: Scan, instructions: Instructions | null): Problem
     key: p.path,
     effect: "limits",
     title: "A settings file cannot be read",
-    why: `${p.path}: ${p.message}. Some answers may be wrong.`,
+    why: t("{path}: {message}. Some answers may be wrong.", { path: p.path, message: backendText(p.message) }),
     agents: [],
     skills: [],
     cells: new Set(),
@@ -157,7 +158,9 @@ function ofInstructions(instructions: Instructions | null): Problem[] {
     key: `instructions:${rule}`,
     effect: "limits",
     title: instructionProblem(rule, inOrder(agents)),
-    why: [...messages].map((m) => `${m}.`).join(" "),
+    why: [...messages]
+      .map((m) => t("{note}.", { note: backendText(m) }))
+      .reduce((first, next) => t("{first} {next}", { first, next })),
     agents: inOrder(agents),
     skills: [],
     cells: new Set(),
@@ -210,7 +213,7 @@ export function labelOf(usage: Usage, agent: AgentId): Label {
 export function countNote(usage: Usage, agent: AgentId): string {
   const label = labelOf(usage, agent);
   const silent = label === "unknown" && usage.agents.some((a) => a.agent === agent && a.label !== "unknown");
-  return silent ? "Unknown, because no use of any skill is recorded for this agent" : LABEL[label];
+  return silent ? t("Unknown, because no use of any skill is recorded for this agent") : LABEL[label];
 }
 
 export type Filter = {

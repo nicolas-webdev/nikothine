@@ -48,7 +48,7 @@ export function refsIn(html) {
   return refs;
 }
 
-const routeOf = (file) => (file === "index.html" ? "/" : `/${file.replace(/\.html$/, "")}`);
+const routeOf = (file) => `/${file.replace(/\.html$/, "").replace(/(^|\/)index$/, "$1")}`;
 
 const under = (ref, root) => ref === root || (ref.startsWith(root) && /^[/?#]/.test(ref[root.length]));
 
@@ -88,10 +88,15 @@ export function checkLinks(dir, { allowMissing = [], base = site.base } = {}) {
     for (const ref of refsIn(html)) check(ref, routeOf(file));
   }
   const read = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : "");
-  for (const m of read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)) check(m[1], "/sitemap.xml");
-  for (const e of JSON.parse(read("search.json") || "[]")) check(e.u, "/search.json");
-  const manifest = JSON.parse(read("site.webmanifest") || "{}");
-  for (const ref of [manifest.start_url, manifest.scope, ...(manifest.icons ?? []).map((i) => i.src)]) if (ref) check(ref, "/site.webmanifest");
+  for (const m of read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>|\shref="([^"]+)"/g)) check(m[1] ?? m[2], "/sitemap.xml");
+  // Each language has its own search index and manifest.
+  for (const file of walk(dir)) {
+    const name = path.posix.basename(file);
+    if (name === "search.json") for (const e of JSON.parse(read(file))) check(e.u, `/${file}`);
+    if (name !== "site.webmanifest") continue;
+    const manifest = JSON.parse(read(file));
+    for (const ref of [manifest.start_url, manifest.scope, ...(manifest.icons ?? []).map((i) => i.src)]) if (ref) check(ref, `/${file}`);
+  }
   return [...new Set(errors)];
 }
 

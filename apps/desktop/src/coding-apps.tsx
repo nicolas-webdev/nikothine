@@ -1,19 +1,28 @@
 import { useState } from "react";
 import { ProviderFolders, type Provider } from "./agent-inspection";
 import { desktop, useMachine } from "./api";
+import { backendText, rich, t } from "./i18n";
 import { link } from "./route";
 import { AgentTile, NameTile } from "./tile";
 import type { Client, CodingApp, Scan } from "./types";
 import { Badge, Button, Icon } from "./ui";
+import { list } from "./words";
 
 const APPS = {
   t3_code: {
     name: "T3 Code",
-    guide: <>Check the config folder in <b>Settings → Providers</b>. Use <b>Settings → Tools</b> for shared MCP servers and skill overrides.</>,
+    guide: rich("Check the config folder in {providers}. Use {tools} for shared MCP servers and skill overrides.", {
+      providers: <b>Settings → Providers</b>,
+      tools: <b>Settings → Tools</b>,
+    }),
   },
   orca: {
     name: "Orca",
-    guide: <>Check the command and environment in <b>Settings → Agents</b>. Use <b>Settings → MCP servers</b> or <b>Skills &amp; MCP</b> for shared tools.</>,
+    guide: rich("Check the command and environment in {agents}. Use {servers} or {skills} for shared tools.", {
+      agents: <b>Settings → Agents</b>,
+      servers: <b>Settings → MCP servers</b>,
+      skills: <b>Skills &amp; MCP</b>,
+    }),
   },
 };
 
@@ -35,14 +44,14 @@ function ClientGuide({ id, client, providers }: { id: CodingApp; client?: Client
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-[15px] leading-5 font-semibold">{name}</h3>
-          <Badge>{client?.installed ? "App found" : client ? "Data folder found" : "Not detected"}</Badge>
+          <Badge>{client?.installed ? t("App found") : client ? t("Data folder found") : t("Not detected")}</Badge>
         </div>
         <p className="mt-1 text-[13px] leading-[19px] text-soft [&_b]:font-medium [&_b]:text-ink">{guide}</p>
         <ProviderFolders id={id} providers={providers} />
-        {error && <p role="alert" className="mt-1 text-[13px] text-blocked">{error}</p>}
+        {error && <p role="alert" className="mt-1 text-[13px] text-blocked">{backendText(error)}</p>}
       </div>
       {desktop && !destination && client?.installed && (
-        <Button size="sm" icon="open" onClick={open}>Open {name}</Button>
+        <Button size="sm" icon="open" onClick={open}>{t("Open {name}", { name })}</Button>
       )}
     </li>
   );
@@ -61,17 +70,19 @@ export function CodingApps({ scan, providers, all = false, className }: { scan: 
   const agents = shown.includes("t3_code") ? scan.agents : scan.agents.filter((a) => a.id !== "fx");
   return (
     <section aria-labelledby="coding-apps" className={className}>
-      <h2 id="coding-apps" className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">Apps that run agents</h2>
+      <h2 id="coding-apps" className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("Apps that run agents")}</h2>
       <p className="mt-1 mb-3 max-w-[78ch] text-[13px] leading-[19px] text-soft">
-        Sync an agent’s skills and instructions here. {shown.map((id) => APPS[id].name).join(" and ")} can use them when they run that agent
-        with the same config folder. {both ? "Each app keeps its own settings." : "The app keeps its own settings."}
+        {t("Sync an agent’s skills and instructions here. {apps} can use them when they run that agent with the same config folder.", {
+          apps: list(shown.map((id) => APPS[id].name)),
+        })}{" "}
+        {both ? t("Each app keeps its own settings.") : t("The app keeps its own settings.")}
       </p>
       <ul className="card">
         {shown.map((id) => <ClientGuide key={id} providers={providers} id={id} client={found.find((c) => c.id === id)} />)}
       </ul>
       {agents.length > 0 ? (
         <div className="mt-3">
-          <p className="text-[13px] text-soft">Choose an agent to manage its standard configuration on this machine. Custom folders may differ.</p>
+          <p className="text-[13px] text-soft">{t("Choose an agent to manage its standard configuration on this machine. Custom folders may differ.")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {agents.map(({ id, name }) => (
               <a key={id} href={link(["agents", id])}
@@ -81,7 +92,7 @@ export function CodingApps({ scan, providers, all = false, className }: { scan: 
             ))}
           </div>
         </div>
-      ) : <p className="mt-3 text-[13px] text-soft">No supported agent configuration for {both ? "these apps" : "this app"} was found on this machine.</p>}
+      ) : <p className="mt-3 text-[13px] text-soft">{both ? t("No supported agent configuration for these apps was found on this machine.") : t("No supported agent configuration for this app was found on this machine.")}</p>}
     </section>
   );
 }

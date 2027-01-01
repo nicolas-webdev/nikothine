@@ -1,6 +1,8 @@
+import { composing } from "../keyboard";
 import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMachine } from "../api";
 import type { Data } from "../app";
+import { backendText, t } from "../i18n";
 import { type Audit, useAudit, warningsOf, worst } from "../audit";
 import { Logo } from "../parts";
 import { type Route, link, replace } from "../route";
@@ -15,7 +17,7 @@ import { AGENT, STATE, day, list, number, plural, order } from "../words";
 
 const COLOURS: Colour[] = ["red", "amber", "gray"];
 
-const VIEWS = { list: "List", table: "Agents", map: "Map" };
+const VIEWS = { list: t("List"), table: t("Agents"), map: t("Map") };
 type View = keyof typeof VIEWS;
 /** The view you chose last, for the next time the screen opens without one. */
 const VIEW = "skills-view";
@@ -55,6 +57,7 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
+      if (composing(e)) return;
       const target = e.target as HTMLElement;
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || target.closest("input, textarea, select, [contenteditable], dialog")) return;
       e.preventDefault();
@@ -108,9 +111,9 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
   const agent = filter.agent;
   const chips: Chip[] = [
     ...(problem
-      ? [{ key: "problem", text: problem.title, mark: problem.effect === "blocks" ? ("red" as const) : ("amber" as const) }]
+      ? [{ key: "problem", text: backendText(problem.title), mark: problem.effect === "blocks" ? ("red" as const) : ("amber" as const) }]
       : []),
-    ...(agent ? [{ key: "agent", text: `Loaded in ${AGENT[agent]}`, agent }] : []),
+    ...(agent ? [{ key: "agent", text: t("Loaded in {agent}", { agent: AGENT[agent] }), agent }] : []),
   ];
 
   const chosen = Boolean(filter.text || filter.colour || from || risky || chips.length > 0);
@@ -141,23 +144,23 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
     <div className="flex h-full flex-col">
       <Title
         count={number(scan.skills.length)}
-        about="What your agents know how to do, and where it works."
+        about={t("What your agents know how to do, and where it works.")}
         aside={
           <>
-            <Segmented label="View" value={view} options={VIEWS} onChange={choose} />
+            <Segmented label={t("View")} value={view} options={VIEWS} onChange={choose} />
             <Button main icon="plus" onClick={() => (location.hash = link(["discover", "skills"]))}>
-              Add a skill
+              {t("Add a skill")}
             </Button>
           </>
         }
       >
-        Skills
+        {t("Skills")}
       </Title>
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <NameFilter value={filter.text} go={go} field={field} />
-        <div role="group" aria-label="Filter by state" className="flex h-8 shrink-0 items-center rounded-control bg-field p-[3px]">
+        <div role="group" aria-label={t("Filter by state")} className="flex h-8 shrink-0 items-center rounded-control bg-field p-[3px]">
           <StateButton on={!filter.colour} onClick={() => go({ state: null })}>
-            All <Count>{number(base.length)}</Count>
+            {t("All")} <Count>{number(base.length)}</Count>
           </StateButton>
           {COLOURS.map((colour) => (
             <StateButton
@@ -183,23 +186,23 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
             {chip.agent && <Logo id={chip.agent} className="size-3.5 text-[13px]" />}
             <span className="min-w-0 truncate">{chip.text}</span>
             <Icon name="close" className="size-3 shrink-0" />
-            <span className="sr-only">, remove this filter</span>
+            <span className="sr-only">{t(", remove this filter")}</span>
           </button>
         ))}
         {chosen && (
           <>
             <span role="status" className="text-[12px] text-soft tabular-nums">
-              {number(shown.length)} of {plural(scan.skills.length, "skill")}
+              {t("{shown} of {total}", { shown: number(shown.length), total: plural(scan.skills.length, "skill") })}
             </span>
             <Button variant="ghost" size="sm" className="h-8 px-2.5" onClick={reset}>
-              Clear filters
+              {t("Clear filters")}
             </Button>
           </>
         )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <a href={link(["skills"], { ...Object.fromEntries(query), maintenance: "1" })}
             className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[12px] font-medium text-accent hover:bg-hover">
-            Maintenance <Icon name="next" className="size-3" />
+            {t("Maintenance")} <Icon name="next" className="size-3" />
           </a>
           <SourceMenu sources={sources} from={from} go={go} />
           <a
@@ -207,7 +210,7 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
             className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[12px] font-medium text-soft transition-colors duration-100 hover:bg-hover hover:text-ink"
           >
             <Icon name="server" className="size-3.5" />
-            All machines
+            {t("All machines")}
             <Icon name="next" className="size-3" />
           </a>
         </div>
@@ -217,22 +220,22 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
           {scan.skills.length === 0 ? (
             <EmptyState
               art="door"
-              title="No skills yet"
+              title={t("No skills yet")}
               className="m-auto"
-              actions={<Button main icon="plus" onClick={() => (location.hash = link(["discover", "skills"]))}>Find a skill</Button>}
+              actions={<Button main icon="plus" onClick={() => (location.hash = link(["discover", "skills"]))}>{t("Find a skill")}</Button>}
             >
-              A skill teaches an agent how to do a task. Discover searches skills.sh and can install one skill for several agents at once.
+              {t("A skill teaches an agent how to do a task. Discover searches skills.sh and can install one skill for several agents at once.")}
             </EmptyState>
           ) : (
             <EmptyState
               art="search"
-              title="No skill matches"
+              title={t("No skill matches")}
               actions={
                 <>
-                  <Button main onClick={reset}>Show all skills</Button>
+                  <Button main onClick={reset}>{t("Show all skills")}</Button>
                   {filter.text.trim() && (
                     <Button icon="compass" onClick={() => (location.hash = link(["discover", "skills"], { q: filter.text.trim() }))}>
-                      Search Discover
+                      {t("Search Discover")}
                     </Button>
                   )}
                 </>
@@ -240,10 +243,10 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
               className="m-auto"
             >
               {risky && audit.state !== "read"
-                ? "The safety check is still reading your skills."
+                ? t("The safety check is still reading your skills.")
                 : filter.text.trim() && !filter.colour && !from && !risky && chips.length === 0
-                  ? `No skill on this machine has “${filter.text.trim()}” in its name. It may be on skills.sh.`
-                  : "No skill on this machine fits all of these filters."}
+                  ? t("No skill on this machine has “{text}” in its name. It may be on skills.sh.", { text: filter.text.trim() })
+                  : t("No skill on this machine fits all of these filters.")}
             </EmptyState>
           )}
         </div>
@@ -276,7 +279,7 @@ function SkillBrowser({ scan, usage, home, issues, changes, route }: Data & { ro
             <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1">
               {view === "map" ? <MapLegend showSkipped={hasSkipped} /> : <Legend />}
               <span className="ml-auto shrink-0">
-                {view === "map" ? "Point at a mark to see what it means." : "Click a mark to turn the skill on or off. You can undo it."}
+                {view === "map" ? t("Point at a mark to see what it means.") : t("Click a mark to turn the skill on or off. You can undo it.")}
               </span>
             </div>
           </Explain>
@@ -303,15 +306,16 @@ function NameFilter({ value, go, field }: { value: string; go: Go; field: React.
       <input
         ref={field}
         type="search"
-        aria-label="Filter by name"
+        aria-label={t("Filter by name")}
         aria-keyshortcuts="/"
-        title="Press / to filter"
-        placeholder="Filter by name"
+        title={t("Press / to filter")}
+        placeholder={t("Filter by name")}
         value={value}
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => go({ q: e.target.value })}
         onKeyDown={(e) => {
+          if (composing(e.nativeEvent)) return;
           if (e.key === "Escape" && value) {
             e.preventDefault();
             go({ q: null });
@@ -322,8 +326,8 @@ function NameFilter({ value, go, field }: { value: string; go: Go; field: React.
       {value && (
         <button
           type="button"
-          aria-label="Clear the name filter"
-          title="Clear the name filter"
+          aria-label={t("Clear the name filter")}
+          title={t("Clear the name filter")}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => go({ q: null })}
           className="-mr-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-soft transition-colors duration-100 hover:bg-chosen hover:text-ink"
@@ -346,7 +350,7 @@ function SourceMenu({ sources, from, go }: { sources: Map<string, string[]>; fro
     <span className="relative inline-flex">
       <Icon name="filter" className={`pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 ${tint}`} />
       <select
-        aria-label="Where a skill came from"
+        aria-label={t("Where a skill came from")}
         title={from ?? undefined}
         value={from ?? ""}
         onChange={(e) => go({ from: e.target.value || null })}
@@ -356,7 +360,7 @@ function SourceMenu({ sources, from, go }: { sources: Map<string, string[]>; fro
             : "border-transparent bg-field text-ink hover:border-edge"
         }`}
       >
-        <option value="">From anywhere</option>
+        <option value="">{t("From anywhere")}</option>
         {[...counts]
           .sort((a, b) => b[1] - a[1] || order(a[0], b[0]))
           .map(([source, count]) => (
@@ -377,7 +381,7 @@ function Problems(props: { issues: Data["issues"]; chosen: string | undefined; g
   return (
     <section aria-labelledby="map-problems" className="shrink-0">
       <h2 id="map-problems" className="mb-2 text-[12px] leading-4 font-semibold text-soft">
-        Show a problem on the map
+        {t("Show a problem on the map")}
       </h2>
       <div role="group" aria-labelledby="map-problems" className="flex flex-wrap gap-1.5">
         {some.map((issue) => {
@@ -395,7 +399,7 @@ function Problems(props: { issues: Data["issues"]; chosen: string | undefined; g
               }`}
             >
               <Mark state={issue.effect === "blocks" ? "red" : "amber"} />
-              <span className="text-pretty">{issue.title}</span>
+              <span className="text-pretty">{backendText(issue.title)}</span>
             </button>
           );
         })}
@@ -443,7 +447,7 @@ function Matrix(props: {
       <thead>
         <tr>
           <th scope="col" className={`${HEAD} pr-3 pl-4 text-left`}>
-            Skill
+            {t("Skill")}
           </th>
           {props.scan.agents.map((agent) => (
             <th
@@ -459,7 +463,7 @@ function Matrix(props: {
             </th>
           ))}
           <SortHead by="uses" sort={props.sort} go={props.go} className="w-20 @min-[760px]:w-24">
-            Uses
+            {t("Uses")}
           </SortHead>
         </tr>
       </thead>
@@ -486,8 +490,9 @@ function Matrix(props: {
             {skill.cells.map((cell) => {
               const state = markState(cell);
               const on = cell.switch.state === "on";
-              const text =
-                explainCell(skill, cell, props.home, props.copies) + (cell.switch.state === "none" ? "" : `. Click to turn it ${on ? "off" : "on"}`);
+              const text = cell.switch.state === "none"
+                  ? explainCell(skill, cell, props.home, props.copies)
+                  : t(on ? "{explanation}. Click to turn it off" : "{explanation}. Click to turn it on", { explanation: explainCell(skill, cell, props.home, props.copies) });
               return (
                 <td
                   key={cell.agent}
@@ -506,7 +511,7 @@ function Matrix(props: {
                       type="button"
                       role="switch"
                       aria-checked={on}
-                      aria-label={`${skill.name} in ${AGENT[cell.agent]}`}
+                      aria-label={t("{skill} in {agent}", { skill: skill.name, agent: AGENT[cell.agent] })}
                       disabled={props.changes.busy}
                       onFocus={() => props.setPointed(text)}
                       onClick={() => {
@@ -559,19 +564,19 @@ function List(props: {
       <thead>
         <tr>
           <th scope="col" className={`${HEAD} pr-4 pl-4 text-left`}>
-            Skill
+            {t("Skill")}
           </th>
           <th scope="col" className={`${HEAD} hidden pr-3 pl-0 text-left @min-[600px]:table-cell @min-[600px]:w-40 @min-[860px]:w-56`}>
-            Came from
+            {t("Came from")}
           </th>
           <th scope="col" className={`${HEAD} hidden w-14 pr-2 text-right @min-[600px]:table-cell`}>
-            Copies
+            {t("Copies")}
           </th>
           <SortHead by="uses" sort={props.sort} go={props.go} className="w-[72px] @min-[600px]:w-[84px] @min-[860px]:w-24">
-            Uses
+            {t("Uses")}
           </SortHead>
           <SortHead by="last" sort={props.sort} go={props.go} className="w-[92px] @min-[600px]:w-[100px] @min-[860px]:w-32">
-            Last used
+            {t("Last used")}
           </SortHead>
         </tr>
       </thead>
@@ -595,7 +600,7 @@ function List(props: {
                 </a>
                 {props.found && <Flag warnings={warningsOf(skill, props.found)} />}
                 <p className="line-clamp-1 text-[13px] leading-[18px] break-words text-soft">
-                  {own.find((c) => c.manifest.description)?.manifest.description ?? "No description"}
+                  {own.find((c) => c.manifest.description)?.manifest.description ?? t("No description")}
                 </p>
                 </div>
                 </div>
@@ -611,11 +616,11 @@ function List(props: {
                 {!props.usage ? (
                   ""
                 ) : !uses ? (
-                  <span className="text-soft">unknown</span>
+                  <span className="text-soft">{t("unknown")}</span>
                 ) : uses.count ? (
                   day(uses.last)
                 ) : (
-                  <span className="text-soft">never seen</span>
+                  <span className="text-soft">{t("never seen")}</span>
                 )}
               </td>
             </tr>
@@ -642,7 +647,7 @@ function SourceName({ from }: { from: string[] }) {
         <>
           {" "}
           <span className="inline-block max-w-full text-soft [overflow-wrap:anywhere]">
-            and {number(from.length - 1)} more
+            {t("and {count} more", { count: number(from.length - 1) })}
           </span>
         </>
       )}
@@ -653,18 +658,14 @@ function SourceName({ from }: { from: string[] }) {
 function UsesText({ skill, usage }: { skill: Skill; usage: Usage | null }) {
   if (!usage) return null;
   const uses = usesOf(skill, usage);
-  if (!uses) return <span className="text-soft">unknown</span>;
+  if (!uses) return <span className="text-soft">{t("unknown")}</span>;
   const inferred = usage.agents.filter((a) => a.label === "inferred").map((a) => AGENT[a.agent]);
   return uses.inferred ? (
-    <span title={`Partly inferred. ${list(inferred)} do not log skill calls`}>
-      {uses.atLeast ? "at least " : "~"}
-      {number(uses.count)}
+    <span title={t("Partly inferred. {agents} do not log skill calls", { agents: list(inferred) })}>
+      {uses.atLeast ? t("at least {count}", { count: number(uses.count) }) : `~${number(uses.count)}`}
     </span>
   ) : (
-    <>
-      {uses.atLeast && "at least "}
-      {number(uses.count)}
-    </>
+    <>{uses.atLeast ? t("at least {count}", { count: number(uses.count) }) : number(uses.count)}</>
   );
 }
 
@@ -674,17 +675,17 @@ function SafetyButton(props: { audit: Audit; on: boolean; count: number; all: bo
   const look = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-[12px] whitespace-nowrap tabular-nums transition-colors duration-100`;
   if (audit.state === "failed") {
     return (
-      <button type="button" onClick={props.retry} title={audit.error} className={`${look} bg-field text-soft hover:text-ink`}>
+      <button type="button" onClick={props.retry} title={backendText(audit.error)} className={`${look} bg-field text-soft hover:text-ink`}>
         <Icon name="reload" className="size-3.5" />
-        Safety check failed. Try again
+        {t("Safety check failed. Try again")}
       </button>
     );
   }
   if (audit.state === "read" && count === 0 && props.all) {
     return (
-      <span className={`${look} text-soft`} title="nikothine looked for risky text in every skill that does not come with an agent">
+      <span className={`${look} text-soft`} title={t("nikothine looked for risky text in every skill that does not come with an agent")}>
         <Icon name="shield" className="size-3.5 text-loaded" />
-        No known risky text
+        {t("No known risky text")}
       </span>
     );
   }
@@ -693,11 +694,11 @@ function SafetyButton(props: { audit: Audit; on: boolean; count: number; all: bo
       type="button"
       aria-pressed={on}
       onClick={() => props.go({ risk: on ? null : "1" })}
-      title="Skills whose text downloads and runs programs, asks for passwords, or tells the agent to hide something"
+      title={t("Skills whose text downloads and runs programs, asks for passwords, or tells the agent to hide something")}
       className={`${look} ${on ? "bg-added font-medium text-accent hover:brightness-95" : "bg-field text-ink hover:bg-hover"}`}
     >
       {audit.state === "read" ? <Icon name="warning" className="size-3.5 text-limited" /> : <Icon name="reload" className={`size-3.5 ${audit.state === "reading" ? "spin-slow" : ""}`} />}
-      {audit.state === "reading" ? "Checking text…" : "Has warnings"}
+      {audit.state === "reading" ? t("Checking text…") : t("Has warnings")}
       {audit.state === "read" && <Count>{number(count)}</Count>}
     </button>
   );
@@ -707,9 +708,9 @@ function SafetyButton(props: { audit: Audit; on: boolean; count: number; all: bo
 function Flag({ warnings }: { warnings: Warning[] }) {
   const risk = worst(warnings);
   if (!risk) return null;
-  const text = `${plural(warnings.length, "warning")} from the safety check`;
+  const text = t("{warnings} from the safety check", { warnings: plural(warnings.length, "warning") });
   return (
-    <span title={`${text}: ${[...new Set(warnings.map((w) => w.message))].join(", ")}`} className="ml-1.5 inline-flex align-[-2px]">
+    <span title={`${text}: ${[...new Set(warnings.map((w) => backendText(w.message)))].join(", ")}`} className="ml-1.5 inline-flex align-[-2px]">
       <Icon name="warning" className={`size-3.5 ${risk === "danger" ? "text-blocked" : "text-limited"}`} />
       <span className="sr-only">{text}</span>
     </span>

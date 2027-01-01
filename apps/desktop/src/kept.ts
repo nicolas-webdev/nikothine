@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { agents, preference } from "./library";
 import type { Has, Spread } from "./sync";
 import type { AgentId } from "./types";
@@ -13,7 +14,7 @@ export type Kept = { kind: "skill" | "server"; name: string; seen: Seen[]; /** S
 /** Servers with one name are one choice, also when their setups differ. */
 export const keptKey = ({ kind, name }: Pick<Kept, "kind" | "name">) => `${kind}/${kind === "server" ? name.toLowerCase() : name}`;
 
-const STATES: Record<Has, string> = { on: "on", off: "off", missing: "missing", unknown: "unknown", apart: "not needed" };
+const STATES: Record<Has, string> = { on: t("on"), off: t("off"), missing: t("missing"), unknown: t("unknown"), apart: t("not needed") };
 
 /** Why a kept difference needs another look. Empty while it is what you kept. An agent that is gone asks for nothing.
  * A choice without versions was made when there were none to compare, or on a helper that sent none. */
@@ -23,15 +24,18 @@ export function changesSince(before: Seen[], now: Seen[], { kind, differs }: { k
   const edited: string[] = [];
   const changes = now.flatMap(({ agent, has, version }) => {
     const was = old.get(agent);
-    if (!was) return [`${AGENT[agent]} was not compared before`];
-    if (was.has !== has) return [`${AGENT[agent]} was ${STATES[was.has]}, now ${STATES[has]}`];
+    if (!was) return [t("{agent} was not compared before", { agent: AGENT[agent] })];
+    if (was.has !== has) return [t("{agent} was {before}, now {after}", { agent: AGENT[agent], before: STATES[was.has], after: STATES[has] })];
     if (version !== undefined && was.version !== undefined && version !== was.version) edited.push(AGENT[agent]);
     return [];
   });
-  const [versions, one] = kind === "skill" ? ["versions", "version of the skill"] : ["setups", "setup"];
-  if (newlyDiffers) changes.unshift(`Its ${versions} now differ`);
+  if (newlyDiffers) changes.unshift(kind === "skill" ? t("Its versions now differ") : t("Its setups now differ"));
   // Agents that share a copy change together.
-  if (edited.length) changes.push(`${list(edited)} ${edited.length === 1 ? "has" : "have"} another ${one}`);
+  if (edited.length) {
+    const named = { agents: list(edited) };
+    if (kind === "skill") changes.push(edited.length === 1 ? t("{agents} has another version of the skill", named) : t("{agents} have another version of the skill", named));
+    else changes.push(edited.length === 1 ? t("{agents} has another setup", named) : t("{agents} have another setup", named));
+  }
   return changes;
 }
 

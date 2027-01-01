@@ -18,7 +18,7 @@ export type Problem = { kind: "failed"; reason: string } | { kind: "conflict" };
 
 /** Choices about how the window looks. Everything else is durable. */
 const VIEW = new Set([
-  "theme", "sidebar-hidden", "compare-same", "skills-view", "instructions-view",
+  "theme", "language", "sidebar-hidden", "compare-same", "skills-view", "instructions-view",
   "mcp-show", "mcp-sort", "repair-agent", "repair-show", "ask-agent", "open-agent", "last-agents",
   "app-update-preview",
 ]);
@@ -238,3 +238,23 @@ export const storage: Store = {
   setItem: (key, value) => now().setItem(key, value),
   removeItem: (key) => now().removeItem(key),
 };
+
+/** Don't reload the webview with unsaved edits in its mirror. */
+export async function flushStorage(): Promise<boolean> {
+  await mirror?.flush();
+  return !mirror?.problem;
+}
+
+/** The language is local to the window, excluded from exports and sync. */
+export function readLanguage(): string | null {
+  try {
+    return globalThis.window?.localStorage.getItem("language") ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLanguage(value: string) {
+  if (value === "system") localStorage.removeItem("language");
+  else localStorage.setItem("language", value);
+}

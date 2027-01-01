@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Issue } from "./issues";
 import { type Route, link } from "./route";
 import type { IconName } from "./ui";
@@ -17,43 +18,43 @@ export type Section = { id: SectionId; title: string; icon: IconName; tabs: Tab[
 
 /** The five places of the sidebar, in the order of ⌘1 to ⌘5. A page below a tab's route belongs to that tab. */
 export const SECTIONS: Section[] = [
-  { id: "home", title: "Home", icon: "home", tabs: [{ route: "", label: "Home" }] },
+  { id: "home", title: t("Home"), icon: "home", tabs: [{ route: "", label: t("Home") }] },
   {
-    id: "agents", title: "Agents", icon: "agents",
+    id: "agents", title: t("Agents"), icon: "agents",
     tabs: [
-      { route: "agents", label: "Overview", title: "Agents" },
-      { route: "skills", label: "Skills" },
-      { route: "mcp", label: "MCP servers" },
-      { route: "gateway", label: "Shared connectors" },
-      { route: "instructions", label: "Instructions" },
-      { route: "discover", label: "Discover" },
+      { route: "agents", label: t("Overview"), title: t("Agents") },
+      { route: "skills", label: t("Skills") },
+      { route: "mcp", label: t("MCP servers") },
+      { route: "gateway", label: t("Shared connectors") },
+      { route: "instructions", label: t("Instructions") },
+      { route: "discover", label: t("Discover") },
     ],
   },
   {
-    id: "profiles", title: "Profiles", icon: "profiles",
+    id: "profiles", title: t("Profiles"), icon: "profiles",
     tabs: [
-      { route: "profiles", label: "Skill profiles", title: "Profiles" },
-      { route: "mcp/sets", label: "Server sets" },
-      { route: "setup", label: "Snapshots", also: ["project"] },
+      { route: "profiles", label: t("Skill profiles"), title: t("Profiles") },
+      { route: "mcp/sets", label: t("Server sets") },
+      { route: "setup", label: t("Snapshots"), also: ["project"] },
     ],
   },
   {
-    id: "sync", title: "Sync", icon: "sync",
+    id: "sync", title: t("Sync"), icon: "sync",
     tabs: [
-      { route: "sync", label: "Between agents", title: "Sync" },
-      { route: "sync/github", label: "GitHub", title: "GitHub sync" },
-      { route: "sync/machines", label: "Machines", title: "Sync between machines" },
-      { route: "compare", label: "Compare", title: "Compare machines" },
-      { route: "library", label: "Library" },
-      { route: "machines", label: "Manage machines" },
+      { route: "sync", label: t("Between agents"), title: t("Sync") },
+      { route: "sync/github", label: "GitHub", title: t("GitHub sync") },
+      { route: "sync/machines", label: t("Machines"), title: t("Sync between machines") },
+      { route: "compare", label: t("Compare"), title: t("Compare machines") },
+      { route: "library", label: t("Library") },
+      { route: "machines", label: t("Manage machines") },
     ],
   },
   {
-    id: "activity", title: "Activity", icon: "activity",
+    id: "activity", title: t("Activity"), icon: "activity",
     tabs: [
-      { route: "repair", label: "Problems" },
-      { route: "activity", label: "History" },
-      { route: "monitoring", label: "Monitoring" },
+      { route: "repair", label: t("Problems") },
+      { route: "activity", label: t("History") },
+      { route: "monitoring", label: t("Monitoring") },
     ],
   },
 ];
@@ -98,7 +99,7 @@ const WITHOUT_AGENTS = ["", "agents", "monitoring", "library", "machines", "mach
 const WITHOUT_SCAN = ["machine", "machines", "monitoring"];
 const KNOWN = new Set([...WITHOUT_AGENTS, "discover", "skills", "mcp", "instructions", "repair"]);
 
-const TITLES: Record<string, string> = { project: "Project setup", settings: "Settings", machine: "Machine" };
+const TITLES: Record<string, string> = { project: t("Project setup"), settings: t("Settings"), machine: t("Machine") };
 
 /** What the window shows for a route. An unknown route shows Home. */
 export function place(route: Pick<Route, "path">) {
@@ -110,7 +111,7 @@ export function place(route: Pick<Route, "path">) {
     screen,
     name,
     at,
-    title: TITLES[path.join("/")] ?? TITLES[screen] ?? at?.tab.title ?? at?.tab.label ?? "Home",
+    title: TITLES[path.join("/")] ?? TITLES[screen] ?? at?.tab.title ?? at?.tab.label ?? t("Home"),
     // The tabs of these are one screen, which keeps what you pasted or chose.
     page: ["discover", "sync", "settings", "profiles"].includes(screen) ? screen : path.join("/"),
     needsAgents: screen === "agents" ? !!name : !WITHOUT_AGENTS.includes(screen),

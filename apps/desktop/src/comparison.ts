@@ -1,5 +1,6 @@
 import type { AgentId, FileInfo, FileSelection, IncomingFile, Inventory, PublicServer, Registration } from "./types";
 import { AGENT, ownerName } from "./words";
+import { backendText, t } from "./i18n";
 
 export type Match =
   | { kind: "file"; source: FileInfo }
@@ -21,8 +22,9 @@ export type Row = {
 
 function describe(info: FileInfo | undefined) {
   if (!info) return "Missing";
-  const agents = info.loaded.map(id => AGENT[id]).join(", ") || "Not loaded";
-  return info.owner.kind === "unknown" ? agents : `${agents} · ${ownerName(info.owner)}`;
+  const agents = info.loaded.map(id => AGENT[id]).join(t(", "));
+  // "Missing" and a bare "Not loaded" stay English here. The screen compares them and words them.
+  return info.owner.kind === "unknown" ? agents || "Not loaded" : `${agents || t("Not loaded")} · ${ownerName(info.owner)}`;
 }
 
 function files(left: Inventory, right: Inventory): Row[] {
@@ -44,11 +46,13 @@ function files(left: Inventory, right: Inventory): Row[] {
       : [];
     const agent = switches[0];
     const toggle = from && agent ? { kind: "switch" as const, name, agent, on: from.loaded.includes(agent) } : undefined;
-    const reason = toggle ? `Turn ${toggle.on ? "on" : "off"} in ${AGENT[toggle.agent]}`
-      : from?.protected ?? to?.protected ?? undefined;
+    const guard = from?.protected ?? to?.protected;
+    const reason = toggle
+      ? toggle.on ? t("Turn on in {agent}", { agent: AGENT[toggle.agent] }) : t("Turn off in {agent}", { agent: AGENT[toggle.agent] })
+      : guard ? backendText(guard) : undefined;
     return {
       name, kind, state, left: describe(from), right: describe(to),
-      reason: state === "Partial match" ? "SKILL.md matches. Other files weren’t compared." : reason,
+      reason: state === "Partial match" ? t("SKILL.md matches. Other files weren’t compared.") : reason,
       match: from?.digest && !reason && !same ? { kind: "file", source: from } : toggle,
     };
   });
@@ -60,7 +64,7 @@ export function checkedFiles(selected: FileSelection[], reply: IncomingFile[]): 
   if (!selected.length || selected.length !== reply.length || selected.some(({ file, digest }, index) => {
     const source = reply[index]?.source;
     return source?.digest !== digest || file.kind !== source.file.kind || file.name !== source.file.name;
-  })) throw new Error("The source selection changed. Compare again.");
+  })) throw new Error(t("The source selection changed. Compare again."));
   return reply;
 }
 
@@ -85,17 +89,17 @@ function servers(left: Inventory, right: Inventory): Row[] {
     const [to] = second;
     const { name, agent } = (from ?? to)!;
     const row = { agent, serviceName: name, name: `${name} · ${AGENT[agent]}`, kind: "mcp" as const, left: label(first), right: label(second) };
-    if (first.length > 1 || second.length > 1) return { ...row, state: "Ambiguous", reason: "Check duplicate registrations" };
+    if (first.length > 1 || second.length > 1) return { ...row, state: "Ambiguous", reason: t("Check duplicate registrations") };
     if (!from) return { ...row, state: "Destination only" };
     if (!to) {
       return from.public && from.on
         ? { ...row, state: "Source only", match: { kind: "register", service: from.public, agent } }
-        : { ...row, state: "Source only", reason: "Register in the agent. Private settings stay on the source." };
+        : { ...row, state: "Source only", reason: t("Register in the agent. Private settings stay on the source.") };
     }
-    if (from.identity !== to.identity) return { ...row, state: "Different target", reason: "Check both targets before changing this server" };
+    if (from.identity !== to.identity) return { ...row, state: "Different target", reason: t("Check both targets before changing this server") };
     if (from.on === null || to.on === null) return { ...row, state: "Unknown" };
     if (from.on === to.on) return { ...row, state: "Same" };
-    return { ...row, state: "Different switches", reason: to.editable ? undefined : "Read-only registration",
+    return { ...row, state: "Different switches", reason: to.editable ? undefined : t("Read-only registration"),
       match: to.editable ? { kind: "server", server: to, on: from.on } : undefined };
   });
 }

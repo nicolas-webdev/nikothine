@@ -8,10 +8,13 @@ Requirements: Node 24+, Playwright (on `NODE_PATH` or installed), ImageMagick (`
 cargo build --release -p nikothine-cli
 node scripts/media/brand.cjs      # assets/brand
 node scripts/media/capture.cjs    # assets/screenshots, or name single shots: capture.cjs home mcp
+node scripts/media/capture.cjs --lang=ja   # assets/screenshots/ja
 node scripts/media/social.cjs     # assets/social
 node scripts/media/extras.cjs     # scripts/media/trailer/shots
 node scripts/media/trailer/render.cjs out.mp4   # full trailer, assets/media/trailer-web.mp4 and poster
 ```
+
+For translated screenshots, pass `--lang=<code>`. The capture checks the page language before writing images. Put localized sample profile names, skill descriptions and example rules in `locales/<code>.cjs` and register them in `seed.cjs`. The example files are created in that language so screenshots use real app behavior.
 
 The trailer's script, captions and render options are in `trailer/script.md`.
 

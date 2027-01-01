@@ -276,17 +276,18 @@ pub fn watch_machines(
 
 #[tauri::command]
 pub fn monitor_alert(app: AppHandle, repaired: bool) -> Answer<()> {
+    let labels = crate::language::current().labels();
     let message = if repaired {
-        "An approved repair ran. Open Activity to review or undo it."
+        labels.repaired
     } else {
-        "A check needs attention. Open Monitoring for details."
+        labels.attention
     };
     app.notification()
         .builder()
         .title("nikothine")
         .body(message)
         .show()
-        .map_err(|_| "Could not send a notification.".into())
+        .map_err(|_| labels.notification_error.into())
 }
 
 #[derive(serde::Deserialize)]
@@ -458,7 +459,7 @@ async fn answer(machines: &Machines, session: u32, mut request: Request) -> Resu
     Ok(answer)
 }
 
-const SETUP: (&str, &[&str]) = ("nikothine setup", &["json"]);
+const SETUP_EXTENSIONS: &[&str] = &["json"];
 
 /// File pickers belong to this Mac. Only an explicitly chosen setup can be
 /// sent for a remote import preview. No path comes from the other machine.
@@ -473,7 +474,10 @@ pub async fn open_setup(
     let remote = selected.remote.is_some();
     drop(selected);
     tauri::async_runtime::spawn_blocking(move || {
-        let dialog = app.dialog().file().add_filter(SETUP.0, SETUP.1);
+        let dialog = app
+            .dialog()
+            .file()
+            .add_filter(crate::language::current().labels().setup, SETUP_EXTENSIONS);
         let Some(path) = dialog.blocking_pick_file() else {
             return Ok(None);
         };
@@ -540,7 +544,7 @@ pub async fn export_setup(
             .dialog()
             .file()
             .set_file_name(name)
-            .add_filter(SETUP.0, SETUP.1);
+            .add_filter(crate::language::current().labels().setup, SETUP_EXTENSIONS);
         let Some(path) = dialog.blocking_save_file() else {
             return Ok(false);
         };

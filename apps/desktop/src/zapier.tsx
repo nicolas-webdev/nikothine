@@ -5,11 +5,13 @@ import { Command } from "./ask";
 import { Dialog, Part } from "./dialog";
 import { Change } from "./edits";
 import { Logo } from "./parts";
-import { plain } from "./preview";
+import { period } from "./preview";
+import { engineError } from "./discover";
 import { BrandTile } from "./tile";
 import type { AgentId, Preview, ServerAction } from "./types";
 import { Button, Icon, Message } from "./ui";
 import { AGENT } from "./words";
+import { backendText, t } from "./i18n";
 
 export type ServerChange = ServerAction | { agents: AgentId[] };
 
@@ -40,9 +42,9 @@ export function ZapierSetup({ data, open, filter, className = "mt-3" }: {
       <summary className="flex items-center gap-3 px-4 py-3 hover:bg-hover focus-visible:-outline-offset-2">
         <BrandTile name="Zapier" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[14px] leading-5 font-semibold">Shared connectors via Zapier</span>
+          <span className="block text-[14px] leading-5 font-semibold">{t("Shared connectors via Zapier")}</span>
           <span className="mt-0.5 block text-[12px] leading-4 text-soft">
-            Connect Gmail, Google Drive and other apps once, for all your agents and computers.
+            {t("Connect Gmail, Google Drive and other apps once, for all your agents and computers.")}
           </span>
         </span>
         <span className="grid size-7 shrink-0 place-items-center rounded-control text-soft">
@@ -51,14 +53,13 @@ export function ZapierSetup({ data, open, filter, className = "mt-3" }: {
       </summary>
       <div className="px-4 pt-3.5 pb-4">
         <p className="max-w-[70ch]">
-          Sign in to the same Zapier account in each agent. Connect your apps in Zapier and review which actions all
-          clients on that server can run.
+          {t("Sign in to the same Zapier account in each agent. Connect your apps in Zapier and review which actions all clients on that server can run.")}
         </p>
         <p className="mt-1.5 max-w-[70ch] text-[13px] leading-[18px] text-soft">
-          Zapier handles credentials and requests. Its pricing applies. Registration does not confirm sign-in.
+          {t("Zapier handles credentials and requests. Its pricing applies. Registration does not confirm sign-in.")}
         </p>
         {agents.length === 0 ? (
-          <p className="mt-3 rounded-[10px] bg-field px-3.5 py-3 text-[13px] text-soft">No agents found on this machine.</p>
+          <p className="mt-3 rounded-[10px] bg-field px-3.5 py-3 text-[13px] text-soft">{t("No agents found on this machine.")}</p>
         ) : (
           <ul className="-mx-4 mt-3 divide-y divide-rule border-y border-rule">
             {agents.map(({ id, name }) => {
@@ -72,16 +73,16 @@ export function ZapierSetup({ data, open, filter, className = "mt-3" }: {
                     <span className="min-w-0 flex-1 font-medium">{name}</span>
                     {place && (
                       <span className="shrink-0 text-[12px] text-soft">
-                        {place.on === null ? "Unknown" : place.on ? "Registered" : "Off"}
+                        {place.on === null ? t("Unknown") : place.on ? t("Registered") : t("Off")}
                       </span>
                     )}
                     {!place && blocked && (
-                      <span className="shrink-0 text-[12px] text-soft" title="Another server in this agent is already called zapier">Name in use</span>
+                      <span className="shrink-0 text-[12px] text-soft" title={t("Another server in this agent is already called zapier")}>{t("Name in use")}</span>
                     )}
                     {selectable && (
                       <input
                         type="checkbox"
-                        aria-label={`Add Zapier to ${name}`}
+                        aria-label={t("Add Zapier to {name}", { name })}
                         checked={chosen.includes(id)}
                         onChange={(event) => setSelection(event.target.checked ? [...chosen, id] : chosen.filter((a) => a !== id))}
                         className="size-4 shrink-0 accent-action"
@@ -94,7 +95,7 @@ export function ZapierSetup({ data, open, filter, className = "mt-3" }: {
                         <Command command={place.login} />
                       ) : (
                         <p className="text-[13px] leading-[18px] text-soft">
-                          Sign in to Zapier in {name}’s MCP settings{destination && " on the selected machine"}.
+                          {destination ? t("Sign in to Zapier in {name}’s MCP settings on the selected machine.", { name }) : t("Sign in to Zapier in {name}’s MCP settings.", { name })}
                         </p>
                       )}
                     </div>
@@ -107,16 +108,16 @@ export function ZapierSetup({ data, open, filter, className = "mt-3" }: {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {available.length > 0 && (
             <Button main disabled={!chosen.length || data.changes.busy} onClick={() => setAction({ agents: chosen })}>
-              {chosen.length > 1 ? `Preview for ${chosen.length} agents` : "Preview setup"}
+              {chosen.length > 1 ? t("Preview for {count} agents", { count: chosen.length }) : t("Preview setup")}
             </Button>
           )}
           <Button onClick={() => {
             setError(null);
             void api.openZapier().catch((e) => setError(String(e)));
-          }}>Manage apps in Zapier</Button>
-          {available.length > 0 && !chosen.length && <span className="text-[12px] text-soft">Choose the agents first.</span>}
+          }}>{t("Manage apps in Zapier")}</Button>
+          {available.length > 0 && !chosen.length && <span className="text-[12px] text-soft">{t("Choose the agents first.")}</span>}
         </div>
-        {error && <p role="alert" className="mt-2.5 text-[12px] leading-4 text-blocked [overflow-wrap:anywhere]">{error}</p>}
+        {error && <p role="alert" className="mt-2.5 text-[12px] leading-4 text-blocked [overflow-wrap:anywhere]">{backendText(error)}</p>}
       </div>
     </details>
     {action && <ServerPreview data={data} action={action} close={() => setAction(null)} />}
@@ -134,7 +135,7 @@ export function ServerPreview({ data, action, close }: { data: Data; action: Ser
     const request = "agents" in action ? api.previewZapier(action.agents) : api.previewServer(action);
     request.then(
       (answer) => current && setPreview(answer),
-      (e) => current && setError(plain(e)),
+      (e) => current && setError(engineError(e)),
     );
     return () => { current = false; };
   }, [api, action]);
@@ -143,9 +144,11 @@ export function ServerPreview({ data, action, close }: { data: Data; action: Ser
       frame={dialog}
       onClose={close}
       tile={<BrandTile name={"agents" in action ? "Zapier" : action.name} size="lg" />}
-      title={preview?.title ?? ("agents" in action ? "Set up Zapier" : `Turn ${action.enabled ? "on" : "off"} ${action.name} in ${AGENT[action.agent]}`)}
-      note={error ? "Nothing has changed." : "You can undo this. Agents that are open now notice it in their next session."}
-      confirm={"agents" in action ? "Add Zapier" : action.enabled ? "Turn on" : "Turn off"}
+      title={preview ? backendText(preview.title) : "agents" in action ? t("Set up Zapier") : action.enabled
+        ? t("Turn on {name} in {agent}", { name: action.name, agent: AGENT[action.agent] })
+        : t("Turn off {name} in {agent}", { name: action.name, agent: AGENT[action.agent] })}
+      note={error ? t("Nothing has changed.") : t("You can undo this. Agents that are open now notice it in their next session.")}
+      confirm={"agents" in action ? t("Add Zapier") : action.enabled ? t("Turn on") : t("Turn off")}
       onConfirm={preview && !data.changes.busy ? () => {
         void data.changes.perform(() => "agents" in action
           ? api.addZapier(action.agents, preview.stamp)
@@ -155,26 +158,29 @@ export function ServerPreview({ data, action, close }: { data: Data; action: Ser
     >
       {error && (
         <p role="alert" className="mt-2 rounded-[10px] bg-removed px-3.5 py-2.5 text-[13px] leading-5 text-blocked [overflow-wrap:anywhere]">
-          nikothine cannot do this: {error}.
+          {t("nikothine cannot do this: {error}.", { error })}
         </p>
       )}
       {!preview && !error && (
         <p className="mt-2 flex items-center gap-2 text-soft" role="status">
           <Icon name="reload" className="spin-slow size-4" />
-          Reading settings…
+          {t("Reading settings…")}
         </p>
       )}
       {preview && preview.notes.length > 0 && (
         <ul className="mt-2 space-y-1.5">
-          {preview.notes.map((note) => (
-            <li key={note} className="flex items-start gap-2">
-              <Icon name="info" className="mt-1 size-3.5 shrink-0 text-soft" />
-              <span className="min-w-0"><Message>{note.replace(/\.$/, "")}</Message>.</span>
-            </li>
-          ))}
+          {preview.notes.map((source) => {
+            const note = backendText(source).replace(/[.。]$/, "");
+            return (
+              <li key={source} className="flex items-start gap-2">
+                <Icon name="info" className="mt-1 size-3.5 shrink-0 text-soft" />
+                <span className="min-w-0"><Message>{note}</Message>{period(note)}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {preview && preview.edits.length > 0 && <Part>What changes</Part>}
+      {preview && preview.edits.length > 0 && <Part>{t("What changes")}</Part>}
       {preview?.edits.map((edit) => <Change key={edit.path} edit={edit} home={data.home} />)}
     </Dialog>
   );

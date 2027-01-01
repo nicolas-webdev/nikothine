@@ -12,6 +12,7 @@ import { Badge, Button, Icon, Message, Tool } from "../ui";
 import { AGENT, list, number, plural } from "../words";
 import { AREA, Bullets, Failure, LABEL, some, useLook } from "./profile-preview";
 import { storage } from "../storage";
+import { backendText, t } from "../i18n";
 
 export function ShareDialog({ home, profiles, close }: { home: string; profiles: Profile[]; close(): void }) {
   const { api, destination } = useMachine();
@@ -50,21 +51,21 @@ export function ShareDialog({ home, profiles, close }: { home: string; profiles:
     <Dialog
       frame={frame}
       onClose={close}
-      title={profiles.length === 1 ? `Share ${profiles[0]!.name}` : "Export profiles"}
-      note={destination ? "The file is saved on this Mac." : "Save a file or copy the text to share it yourself."}
-      confirm={saving ? "Saving…" : "Save as file…"}
+      title={profiles.length === 1 ? t("Share {name}", { name: profiles[0]!.name }) : t("Export profiles")}
+      note={destination ? t("The file is saved on this Mac.") : t("Save a file or copy the text to share it yourself.")}
+      confirm={saving ? t("Saving…") : t("Save as file…")}
       onConfirm={found && !saving ? save : null}
     >
-      <p className="mt-0.5 text-soft">The setup includes profile descriptions, skill names and sources. Anyone with nikothine can import it under Profiles.</p>
+      <p className="mt-0.5 text-soft">{t("The setup includes profile descriptions, skill names and sources. Anyone with nikothine can import it under Profiles.")}</p>
       <fieldset disabled={saving} onChange={() => setError(null)}>
         {profiles.length > 1 && (
           <>
             <div className="mt-3 mb-1.5 flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold" aria-live="polite">{number(ids.length)} of {number(profiles.length)} selected</h3>
+              <h3 className="text-[13px] font-semibold" aria-live="polite">{t("{count} of {total} selected", { count: number(ids.length), total: number(profiles.length) })}</h3>
               <Button size="sm" variant="ghost" onClick={() => {
                 setError(null);
                 setChosen(new Set(all ? [] : profiles.map((p) => p.id)));
-              }}>{all ? "Clear all" : "Select all"}</Button>
+              }}>{all ? t("Clear all") : t("Select all")}</Button>
             </div>
             <div className="max-h-36 overflow-y-auto panel">
               {profiles.map((p) => (
@@ -84,8 +85,8 @@ export function ShareDialog({ home, profiles, close }: { home: string; profiles:
         )}
         {!!sets.length && (
           <>
-            <Part>Optional MCP server sets</Part>
-            <p className="mb-2 text-[13px] text-soft">Includes names, switches and target fingerprints. Check names for private information.</p>
+            <Part>{t("Optional MCP server sets")}</Part>
+            <p className="mb-2 text-[13px] text-soft">{t("Includes names, switches and target fingerprints. Check names for private information.")}</p>
             <div className="panel max-h-32 overflow-y-auto">
               {sets.map(set => <label key={set.name} className="flex cursor-pointer items-center gap-2.5 px-3.5 py-2 hover:bg-hover">
                 <input type="checkbox" className="accent-action" checked={attached.includes(set.name)}
@@ -96,31 +97,31 @@ export function ShareDialog({ home, profiles, close }: { home: string; profiles:
             </div>
           </>
         )}
-        <SwitchRow on={files} change={setFiles} title="Include the files of your own skills">
-          Others can then use skills that only you have. Skills from a plugin or an agent stay out.
+        <SwitchRow on={files} change={setFiles} title={t("Include the files of your own skills")}>
+          {t("Others can then use skills that only you have. Skills from a plugin or an agent stay out.")}
         </SwitchRow>
       </fieldset>
-      {ids.length ? <Failure look={look} /> : <p className="mt-3 text-soft">Select at least one profile to export.</p>}
+      {ids.length ? <Failure look={look} /> : <p className="mt-3 text-soft">{t("Select at least one profile to export.")}</p>}
       {found && files && (
         <>
-          <Part>{found.included.length === 0 ? "No skill files are in it" : `Files of ${plural(found.included.length, "skill")}`}</Part>
+          <Part>{found.included.length === 0 ? t("No skill files are in it") : t("Files of {skills}", { skills: plural(found.included.length, "skill") })}</Part>
           {found.included.length > 0 && (
             <>
               <div className="panel px-3.5 py-2.5">
                 <p className="font-medium [overflow-wrap:anywhere]">{list(found.included)}</p>
               </div>
               <p className="mt-2 text-[13px] leading-[18px] text-soft">
-                nikothine looked for passwords and keys in them, but read them yourself before you share them.
+                {t("nikothine looked for passwords and keys in them, but read them yourself before you share them.")}
               </p>
             </>
           )}
           {found.left_out.length > 0 && (
             <>
-              <Part>Only the name is in it</Part>
+              <Part>{t("Only the name is in it")}</Part>
               <Bullets>
                 {found.left_out.map((line) => (
                   <li key={line}>
-                    <Message>{line}</Message>
+                    <Message>{backendText(line)}</Message>
                   </li>
                 ))}
               </Bullets>
@@ -132,14 +133,14 @@ export function ShareDialog({ home, profiles, close }: { home: string; profiles:
         <div className="mt-4 panel px-3.5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p role="status" className="text-[13px] tabular-nums">{found.summary}</p>
-            <Copy text={found.text}>Copy as text</Copy>
+            <Copy text={found.text}>{t("Copy as text")}</Copy>
           </div>
           <ReviewText text={found.text} />
         </div>
       )}
-      {error && <p role="alert" className="mt-3 text-blocked">The file was not saved. {error}</p>}
+      {error && <p role="alert" className="mt-3 text-blocked">{t("The file was not saved. {error}", { error: backendText(error) })}</p>}
       {(error || (look && "error" in look)) && (
-        <Button className="mt-3" size="sm" onClick={() => { setError(null); setRevision(revision + 1); }}>Refresh preview</Button>
+        <Button className="mt-3" size="sm" onClick={() => { setError(null); setRevision(revision + 1); }}>{t("Refresh preview")}</Button>
       )}
     </Dialog>
   );
@@ -150,8 +151,8 @@ function ReviewText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="mt-1.5 text-[13px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer font-medium text-accent">Review setup text</summary>
-      {open && <textarea aria-label="Setup text" readOnly spellCheck={false} rows={7} value={text}
+      <summary className="cursor-pointer font-medium text-accent">{t("Review setup text")}</summary>
+      {open && <textarea aria-label={t("Setup text")} readOnly spellCheck={false} rows={7} value={text}
         className={`${AREA} mt-2 resize-y font-mono text-[12px]`} />}
     </details>
   );
@@ -202,7 +203,7 @@ export function ImportSetup(props: ImportProps) {
       const file = await api.openSetup();
       if (file !== null) check(file);
     } catch (e) {
-      setError(`Could not read the file. ${String(e)} Try another file or paste the setup below.`);
+      setError(t("Could not read the file. {error} Try another file or paste the setup below.", { error: backendText(String(e)) }));
     } finally {
       setChoosing(false);
     }
@@ -211,11 +212,10 @@ export function ImportSetup(props: ImportProps) {
   if (step === "preview") return <ImportDialog {...props} text={text} back={back} />;
   if (step === "consent") {
     return (
-      <Dialog key="consent" frame={frame} title="Preview a setup from this Mac" confirm="Send for preview"
-        note="No changes will be made yet." onClose={props.close} onConfirm={() => setStep("preview")}>
-        <p className="mt-0.5 text-soft">The other machine will receive the profiles and any skill files in this setup.
-          You can check what would change before importing.</p>
-        <Button className="mt-3" size="sm" onClick={back}>Back to setup</Button>
+      <Dialog key="consent" frame={frame} title={t("Preview a setup from this Mac")} confirm={t("Send for preview")}
+        note={t("No changes will be made yet.")} onClose={props.close} onConfirm={() => setStep("preview")}>
+        <p className="mt-0.5 text-soft">{t("The other machine will receive the profiles and any skill files in this setup. You can check what would change before importing.")}</p>
+        <Button className="mt-3" size="sm" onClick={back}>{t("Back to setup")}</Button>
       </Dialog>
     );
   }
@@ -225,21 +225,21 @@ export function ImportSetup(props: ImportProps) {
       frame={frame}
       local
       onClose={props.close}
-      title="Import a setup"
-      note="Nothing changes before you see what it brings."
-      confirm="Read the text"
+      title={t("Import a setup")}
+      note={t("Nothing changes before you see what it brings.")}
+      confirm={t("Read the text")}
       onConfirm={!choosing && text.trim() ? () => check(text) : null}
     >
-      <p className="mt-0.5 text-soft">Choose an exported file or paste setup text up to 20 MB.</p>
-      <Button className="mt-4" icon="file" disabled={choosing} onClick={choose}>Choose a file…</Button>
+      <p className="mt-0.5 text-soft">{t("Choose an exported file or paste setup text up to 20 MB.")}</p>
+      <Button className="mt-4" icon="file" disabled={choosing} onClick={choose}>{t("Choose a file…")}</Button>
       <label className="mt-4 block">
-        <span className={LABEL}>Or paste the text</span>
+        <span className={LABEL}>{t("Or paste the text")}</span>
         <textarea
           rows={6}
           value={text}
           readOnly={choosing}
           spellCheck={false}
-          placeholder="The text starts with {"
+          placeholder={t("The text starts with {char}", { char: "{" })}
           onChange={(e) => { setText(e.target.value); setError(null); }}
           className={`${AREA} resize-y font-mono text-[12px]`}
         />
@@ -265,53 +265,55 @@ function useAttachedSets(home: string, text: string, remote: boolean) {
     try {
       const now = readServerSets(storage.getItem(key));
       if (!now || JSON.stringify(now) !== JSON.stringify(saved)) {
-        report("Your saved sets changed. Reopen this preview before saving.");
+        report(t("Your saved sets changed. Reopen this preview before saving."));
         return;
       }
       const updated = [...now, ...fresh];
       storage.setItem(key, JSON.stringify(updated));
       setSaved(updated);
-      report("Saved. Review switches later under Profiles → Server sets.");
-    } catch { report("The sets could not be saved on this Mac."); }
+      report(t("Saved. Review switches later under Profiles → Server sets."));
+    } catch { report(t("The sets could not be saved on this Mac.")); }
   };
   return { sets, saved, existing, fresh, message, save, skip, setSkip };
 }
 
 function AttachedSets({ scan, attached, imports }: Pick<ImportProps, "scan"> & { attached: ReturnType<typeof useAttachedSets>; imports: boolean }) {
   const { sets, saved, existing, fresh, message, save, skip, setSkip } = attached;
-  if (!sets || !saved) return <p className="mt-3 text-limited">Server sets could not be read. They will be skipped.</p>;
+  if (!sets || !saved) return <p className="mt-3 text-limited">{t("Server sets could not be read. They will be skipped.")}</p>;
   if (!sets.length) return null;
   const slots = serverSlots(scan);
   return (
     <section>
-      <Part>Attached MCP server sets</Part>
+      <Part>{t("Attached MCP server sets")}</Part>
       {fresh.length > 0 && imports ? (
         <p className="flex items-start gap-2 rounded-control bg-limited/10 px-3.5 py-2.5 text-[13px] font-medium text-limited">
           <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
-          Importing profiles does not save {fresh.length === 1 ? "this server set" : "these server sets"}. Save {fresh.length === 1 ? "it" : "them"} now or leave {fresh.length === 1 ? "it" : "them"} out.
+          {fresh.length === 1
+            ? t("Importing profiles does not save this server set. Save it now or leave it out.")
+            : t("Importing profiles does not save these server sets. Save them now or leave them out.")}
         </p>
       ) : null}
-      <p className="mt-2 text-[13px] text-soft">Existing sets stay unchanged. Nothing is switched on or off.</p>
+      <p className="mt-2 text-[13px] text-soft">{t("Existing sets stay unchanged. Nothing is switched on or off.")}</p>
       <ul className="card my-2">
         {sets.map(set => <li className="px-3 py-2 [overflow-wrap:anywhere]" key={set.name}>
           <details>
             <summary className="cursor-pointer font-medium">
-              {set.name} · {existing.has(set.name.toLowerCase()) ? "Already saved" :
-                plural(planSwitches(slots, set.choices).selected.size, "matching switch", "matching switches") + " of " + set.choices.length}
+              {set.name} · {existing.has(set.name.toLowerCase()) ? t("Already saved") :
+                t("{matching} of {total}", { matching: plural(planSwitches(slots, set.choices).selected.size, "matching switch", "matching switches"), total: set.choices.length })}
             </summary>
             {set.choices.map(c => <p className="mt-1 text-[13px] text-soft" key={c.agent + ":" + c.name}>
-              {c.name} · {AGENT[c.agent]} · {c.on ? "On" : "Off"} {planSwitches(slots, [c]).unavailable[0]?.reason}
+              {c.name} · {AGENT[c.agent]} · {c.on ? t("On") : t("Off")} {planSwitches(slots, [c]).unavailable[0]?.reason}
             </p>)}
           </details>
         </li>)}
       </ul>
       {!!fresh.length && (
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button size="sm" variant="tinted" onClick={save}>Save {plural(fresh.length, "new set")}</Button>
+          <Button size="sm" variant="tinted" onClick={save}>{t("Save {sets}", { sets: plural(fresh.length, "new set") })}</Button>
           {imports && (
             <label className="flex cursor-pointer items-center gap-2 text-[13px]">
               <input type="checkbox" className="accent-action" checked={skip} onChange={e => setSkip(e.target.checked)} />
-              Import without {fresh.length === 1 ? "this set" : "these sets"}
+              {fresh.length === 1 ? t("Import without this set") : t("Import without these sets")}
             </label>
           )}
         </div>
@@ -331,22 +333,22 @@ function ImportDialog(props: ImportProps & { text: string; back(): void }) {
   const found = look && "found" in look ? look.found : null;
   const fresh = found?.skills.filter((s) => s.state.kind === "new") ?? [];
   const stays = found?.skills.filter((s) => s.state.kind === "different") ?? [];
-  const refused = found?.skills.flatMap((s) => (s.state.kind === "refused" ? [`${s.name}: ${s.state.why}`] : [])) ?? [];
+  const refused = found?.skills.flatMap((s) => (s.state.kind === "refused" ? [`${s.name}: ${backendText(s.state.why)}`] : [])) ?? [];
   const missing = [...new Map(found?.profiles.flatMap((p) => p.missing).map((m) => [m.skill, m.from])).entries()];
   const replacing = found?.profiles.filter((p) => p.exists).length ?? 0;
   const nothing = found && found.profiles.length === 0 && found.edits.length === 0;
   const attached = useAttachedSets(home, text, !!destination);
   const unsaved = nothing ? 0 : attached.fresh.length;
   const undecided = unsaved > 0 && !attached.skip;
-  const confirm = found && found.profiles.length > 0 ? `Import ${plural(found.profiles.length, "profile")}` : "Import";
+  const confirm = found && found.profiles.length > 0 ? t("Import {profiles}", { profiles: plural(found.profiles.length, "profile") }) : t("Import");
   return (
     <Dialog
       frame={frame}
       wide
       onClose={props.close}
-      title="Import a setup"
-      note={undecided ? `Save or leave out ${plural(unsaved, "attached server set")} first.` : take ? "Undo removes only the new skills." : "This turns nothing on or off."}
-      confirm={unsaved && attached.skip ? `${confirm} without sets` : confirm}
+      title={t("Import a setup")}
+      note={undecided ? t("Save or leave out {sets} first.", { sets: plural(unsaved, "attached server set") }) : take ? t("Undo removes only the new skills.") : t("This turns nothing on or off.")}
+      confirm={unsaved && attached.skip ? t("{action} without sets", { action: confirm }) : confirm}
       destructive={replacing > 0}
       onConfirm={
         found && canImport(found, approved) && !undecided && !changes.busy
@@ -361,20 +363,20 @@ function ImportDialog(props: ImportProps & { text: string; back(): void }) {
           : null
       }
     >
-      <Button size="sm" onClick={props.back}>Back to setup</Button>
+      <Button size="sm" onClick={props.back}>{t("Back to setup")}</Button>
       <Failure look={look} />
       {found && !destination && <AttachedSets scan={props.scan} attached={attached} imports={!nothing} />}
       {found && destination && attached.sets?.length !== 0 && (
-        <p className="mt-3 text-limited">The attached server sets will be left out. They can only be imported on this Mac.</p>
+        <p className="mt-3 text-limited">{t("The attached server sets will be left out. They can only be imported on this Mac.")}</p>
       )}
       {found && found.profiles.length > 0 && (
         <>
-          <Part>{plural(found.profiles.length - replacing, "new profile")} · {number(replacing)} to replace</Part>
+          <Part>{t("{profiles} · {count} to replace", { profiles: plural(found.profiles.length - replacing, "new profile"), count: number(replacing) })}</Part>
           <ul className="card overflow-hidden">
             {found.profiles.map((p) => (
               <li key={p.name} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
                 <b className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{p.name}</b>
-                {p.exists && <Badge tone="limited">Replaces yours</Badge>}
+                {p.exists && <Badge tone="limited">{t("Replaces yours")}</Badge>}
                 <span className="shrink-0 text-[12px] text-soft tabular-nums">{plural(p.skills, "skill")}</span>
               </li>
             ))}
@@ -383,25 +385,25 @@ function ImportDialog(props: ImportProps & { text: string; back(): void }) {
             <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-control bg-removed px-3.5 py-3">
               <input type="checkbox" className="mt-0.5 accent-action" checked={approved === found.stamp}
                 onChange={(e) => setApproved(e.target.checked ? found.stamp : null)} />
-              <span>Replace {plural(replacing, "existing profile")}. Profile replacements can’t be undone.</span>
+              <span>{t("Replace {profiles}. Profile replacements can’t be undone.", { profiles: plural(replacing, "existing profile") })}</span>
             </label>
           )}
         </>
       )}
       {(fresh.length > 0 || take) && (
-        <SwitchRow on={take} change={(value) => { setApproved(null); setTake(value); }} title={`Also add ${plural(fresh.length, "new skill")} from this file`}>
-          They go to ~/.agents/skills, which every agent but Claude Code reads. Agents follow what a skill says, so read{" "}
-          {take ? "the text below" : "the text that this shows"} before you add one from someone else.
+        <SwitchRow on={take} change={(value) => { setApproved(null); setTake(value); }} title={t("Also add {skills} from this file", { skills: plural(fresh.length, "new skill") })}>
+          {take
+            ? t("They go to ~/.agents/skills, which every agent but Claude Code reads. Agents follow what a skill says, so read the text below before you add one from someone else.")
+            : t("They go to ~/.agents/skills, which every agent but Claude Code reads. Agents follow what a skill says, so read the text that this shows before you add one from someone else.")}
         </SwitchRow>
       )}
       {missing.length > 0 && (
         <>
-          <Part>Not on this machine</Part>
+          <Part>{t("Not on this machine")}</Part>
           <Bullets>
             {missing.map(([skill, from]) => (
               <li key={skill}>
-                {skill}
-                {from && <>, from {from}</>}
+                {from ? t("{skill}, from {source}", { skill, source: from }) : skill}
               </li>
             ))}
           </Bullets>
@@ -409,13 +411,13 @@ function ImportDialog(props: ImportProps & { text: string; back(): void }) {
       )}
       {stays.length > 0 && (
         <>
-          <Part>Yours stays</Part>
-          <p className="text-soft">You have another version of {some(stays.map((s) => s.name))}.</p>
+          <Part>{t("Yours stays")}</Part>
+          <p className="text-soft">{t("You have another version of {names}.", { names: some(stays.map((s) => s.name)) })}</p>
         </>
       )}
       {refused.length > 0 && (
         <>
-          <Part>Left out by nikothine</Part>
+          <Part>{t("Left out by nikothine")}</Part>
           <Bullets>
             {refused.map((line) => (
               <li key={line}>
@@ -428,10 +430,10 @@ function ImportDialog(props: ImportProps & { text: string; back(): void }) {
       {nothing && (
         <div className="mt-4 flex items-start gap-2.5 panel px-3.5 py-3">
           <Icon name="info" className="mt-0.5 size-4 shrink-0 text-soft" />
-          <p className="min-w-0 text-soft">There is nothing new to import from this file.</p>
+          <p className="min-w-0 text-soft">{t("There is nothing new to import from this file.")}</p>
         </div>
       )}
-      {found && found.edits.length > 0 && <Part>What gets added</Part>}
+      {found && found.edits.length > 0 && <Part>{t("What gets added")}</Part>}
       {found?.edits.map((edit) => <Change key={edit.path} edit={edit} home={home} />)}
     </Dialog>
   );
@@ -444,7 +446,7 @@ export function ImportedNotice({ profiles, dismiss }: { profiles: Profile[]; dis
     <div ref={notice} role="status" className="mb-4 flex items-start gap-2.5 panel px-3.5 py-3">
       <Icon name="check" className="mt-0.5 size-4 text-accent" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">Imported {plural(profiles.length, "profile")}</p>
+        <p className="font-medium">{t("Imported {profiles}", { profiles: plural(profiles.length, "profile") })}</p>
         <ul className="mt-1 flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
           {profiles.map((p) => (
             <li key={p.id} className="min-w-0">
@@ -453,7 +455,7 @@ export function ImportedNotice({ profiles, dismiss }: { profiles: Profile[]; dis
           ))}
         </ul>
       </div>
-      <Tool icon="close" label="Dismiss imported profiles" onClick={dismiss} className="-mt-1 -mr-1" />
+      <Tool icon="close" label={t("Dismiss imported profiles")} onClick={dismiss} className="-mt-1 -mr-1" />
     </div>
   );
 }

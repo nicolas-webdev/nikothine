@@ -1,4 +1,6 @@
+import { m, rich } from "../i18n";
 import { ago, busy, button, confirmDo, dialog, field, h, pill, tile, toast, two } from "./dom";
+import { languagePicker } from "./language";
 import { createPasskey, deviceName, getPasskey, passkeysWork } from "./passkey";
 
 export interface AccountView {
@@ -14,7 +16,7 @@ export interface AccountView {
 export interface Methods { password: boolean; ownerKey: boolean }
 const hinted = document.querySelector('meta[name="gateway-signin"]')?.getAttribute("content") ?? "key";
 const METHODS: Methods = { password: hinted === "password" || hinted === "both", ownerKey: hinted !== "password" };
-const pwHint = (m: Methods) => (!m.password ? "Your own password or the owner key." : m.ownerKey ? "Your gateway password or the owner key." : "The password you chose when you set up this gateway.");
+const pwHint = (ways: Methods) => (!ways.password ? m.signin.anyPassword : ways.ownerKey ? m.signin.eitherPassword : m.signin.chosenPassword);
 
 export interface Ctx {
   methods: () => Methods;
@@ -25,7 +27,8 @@ export interface Ctx {
   copyable: (text: string) => HTMLElement;
 }
 
-export const brand = () => h("div", { class: "brand" }, h("img", { src: "/favicon.svg", alt: "", width: 24, height: 24 }), "nikothine gateway");
+export const brand = () => h("div", { class: "brand" }, h("img", { src: "/favicon.svg", alt: "", width: 24, height: 24 }), h("span", null, m.title));
+const code = (text: string) => h("code", null, text);
 // Lets password managers file the password under one name.
 const username = () => h("input", { type: "text", name: "username", autocomplete: "username", value: "owner", readOnly: true, hidden: true, tabIndex: -1 });
 const secret = (autocomplete: string, props: object = {}) => h("input", { type: "password", autocomplete, required: true, ...props }) as HTMLInputElement;
@@ -54,18 +57,18 @@ function challenger(ctx: Ctx) {
 
 function help(ctx: Ctx) {
   const reset = [
-    h("p", null, "Set a new ", h("code", null, "GATEWAY_PASSWORD"), " where this gateway is hosted. On Vercel that's the project's Settings → Environment Variables. Then redeploy."),
-    h("p", { class: "muted" }, "A new password signs everyone out and removes passkeys. Your connected services and apps keep working."),
-    h("p", { class: "muted" }, "Locked out on your own server? Run ", h("code", null, "docker compose exec gateway node server.mjs unlock"), " or ", h("code", null, "npm run unlock"), " there."),
+    h("p", null, rich(m.signin.resetPassword, { code: code("GATEWAY_PASSWORD") })),
+    h("p", { class: "muted" }, m.signin.resetEffect),
+    h("p", { class: "muted" }, rich(m.signin.lockedOut, { first: code("docker compose exec gateway node server.mjs unlock"), second: code("npm run unlock") })),
   ];
-  if (!METHODS.ownerKey) return h("details", { class: "help" }, h("summary", null, "Forgot your password?"), h("div", { class: "stack small" }, reset));
+  if (!METHODS.ownerKey) return h("details", { class: "help" }, h("summary", null, m.signin.forgotPassword), h("div", { class: "stack small" }, reset));
   return h("details", { class: "help" },
-    h("summary", null, "Forgot how to sign in?"),
+    h("summary", null, m.signin.forgot),
     h("div", { class: "stack small" },
-      h("p", null, "On the computer that holds your owner key, run this or choose ", h("strong", null, "Open dashboard"), " in nikothine:"),
+      h("p", null, rich(m.signin.ownerRun, { button: h("strong", null, m.signin.openDashboard) })),
       ctx.copyable("nikothine gateway login"),
-      h("p", null, "The owner key is the value of ", h("code", null, "GATEWAY_ADMIN_PASSWORD"), ", created when the gateway was deployed. On a Mac, nikothine keeps it in your Keychain as “nikothine gateway owner key”. You can also type it into the password field."),
-      h("p", { class: "muted" }, "Lost the key? Set a new GATEWAY_ADMIN_PASSWORD in your Vercel project and redeploy.")));
+      h("p", null, rich(m.signin.ownerIs, { code: code("GATEWAY_ADMIN_PASSWORD") })),
+      h("p", { class: "muted" }, m.signin.ownerLost)));
 }
 
 export function signInPage(ctx: Ctx, done: (csrf: string) => Promise<void>, opts: { note?: string; error?: string } = {}) {
@@ -75,7 +78,7 @@ export function signInPage(ctx: Ctx, done: (csrf: string) => Promise<void>, opts
   const lead = canPasskey && (!METHODS.password || localStorage.getItem("passkey") === "1");
   const pw = secret("current-password", { name: "password", autofocus: !lead });
   const err = h("p", { class: "error", role: "alert", hidden: !opts.error }, opts.error ?? "");
-  const submit = h("button", { class: lead ? "" : "primary", type: "submit" }, "Sign in") as HTMLButtonElement;
+  const submit = h("button", { class: lead ? "" : "primary", type: "submit" }, m.common.signIn) as HTMLButtonElement;
   const attempt = async (fn: () => Promise<string>) => {
     err.hidden = true;
     submit.disabled = true;
@@ -90,11 +93,11 @@ export function signInPage(ctx: Ctx, done: (csrf: string) => Promise<void>, opts
       if (pk) pk.disabled = false;
     }
   };
-  const pk = canPasskey ? (h("button", { type: "button", class: lead ? "primary" : "", onclick: () => attempt(async () => { const c = await usePasskey(); localStorage.setItem("passkey", "1"); return c; }) }, "Sign in with a passkey") as HTMLButtonElement) : null;
-  const or = () => (pk ? h("div", { class: "or small muted" }, "or") : null);
+  const pk = canPasskey ? (h("button", { type: "button", class: lead ? "primary" : "", onclick: () => attempt(async () => { const c = await usePasskey(); localStorage.setItem("passkey", "1"); return c; }) }, m.signin.passkey) as HTMLButtonElement) : null;
+  const or = () => (pk ? h("div", { class: "or small muted" }, m.signin.or) : null);
   return h("div", { class: "login" }, h("div", { class: "panel stack signin" },
     brand(),
-    h("div", null, h("h1", null, "Sign in"), h("p", { class: "muted" }, opts.note ?? "Manage what your agents can reach.")),
+    h("div", null, h("h1", null, m.common.signIn), h("p", { class: "muted" }, opts.note ?? m.signin.lede)),
     err,
     lead ? [pk, or()] : null,
     h("form", { class: "stack", onsubmit: (e: Event) => { e.preventDefault(); void attempt(async () => {
@@ -102,9 +105,10 @@ export function signInPage(ctx: Ctx, done: (csrf: string) => Promise<void>, opts
       if (r.passkey && canPasskey && localStorage.getItem("nudge") !== "dismissed") sessionStorage.setItem("nudge", "passkey");
       return r.csrf;
     }); } },
-      username(), field("Password", pw, pwHint(METHODS)), submit),
+      username(), field(m.signin.password, pw, pwHint(METHODS)), submit),
     lead ? null : [or(), pk],
-    help(ctx)));
+    help(ctx),
+    languagePicker()));
 }
 
 // ---- account ----
@@ -133,13 +137,13 @@ function fresh(ctx: Ctx, fn: () => unknown) {
       d.close();
       void busy(null, async () => fn());
     };
-    const d = dialog("Confirm it's you", [
-      h("p", { class: "muted" }, "Changing how you sign in needs a recent sign-in."),
-      passkeysWork() && view?.passkeys.some((k) => k.here) ? button("Use a passkey", async () => finish(await usePasskey()), "primary") : null,
+    const d = dialog(m.account.confirmTitle, [
+      h("p", { class: "muted" }, m.account.confirmHint),
+      passkeysWork() && view?.passkeys.some((k) => k.here) ? button(m.account.usePasskey, async () => finish(await usePasskey()), "primary") : null,
       username(),
-      field("Password", pw, pwHint(ctx.methods())),
-      ctx.methods().ownerKey ? h("p", { class: "muted small" }, "Or run ", h("code", null, "nikothine gateway login"), " and come back here.") : null,
-    ], { submit: "Confirm", onsubmit: async () => finish((await ctx.api("POST", "login", { password: pw.value })).csrf) });
+      field(m.signin.password, pw, pwHint(ctx.methods())),
+      ctx.methods().ownerKey ? h("p", { class: "muted small" }, rich(m.account.orRun, { code: code("nikothine gateway login") })) : null,
+    ], { submit: m.account.confirm, onsubmit: async () => finish((await ctx.api("POST", "login", { password: pw.value })).csrf) });
   };
 }
 
@@ -147,11 +151,11 @@ export function addPasskey(ctx: Ctx) {
   const name = h("input", { value: deviceName(), required: true, maxLength: 60 }) as HTMLInputElement;
   let options = ctx.api("POST", "account/passkeys/options");
   options.catch(() => {});
-  dialog("Add a passkey", [
-    h("p", { class: "muted" }, "Your browser asks where to keep it. Next time you sign in with Touch ID, your face or a PIN."),
-    field("Name", name, "Helps you recognize it later."),
+  dialog(m.account.addPasskeyTitle, [
+    h("p", { class: "muted" }, m.account.addPasskeyHint),
+    field(m.common.name, name, m.account.nameHint),
   ], {
-    submit: "Continue",
+    submit: m.common.continue,
     onsubmit: async () => {
       let o;
       try {
@@ -161,7 +165,7 @@ export function addPasskey(ctx: Ctx) {
         if (!before) localStorage.setItem(FORGET, "show");
         try {
           localStorage.setItem("passkey", "1");
-          await apply(ctx, "POST", "account/passkeys", { name: name.value, credential }, "Passkey added.");
+          await apply(ctx, "POST", "account/passkeys", { name: name.value, credential }, m.account.passkeyAdded);
         } catch (e) {
           if (!before) localStorage.removeItem(FORGET);
           throw e;
@@ -179,16 +183,16 @@ export function setPassword(ctx: Ctx, changing = false) {
   const min = view?.minPassword ?? 12;
   const a = secret("new-password", { minLength: min, maxLength: 256 });
   const b = secret("new-password", { minLength: min, maxLength: 256 });
-  dialog(changing ? "Change password" : "Set a password", [
+  dialog(changing ? m.account.changePassword : m.account.setPasswordTitle, [
     username(),
-    field("New password", a, `At least ${min} characters. A few unrelated words work well.`),
-    field("Repeat password", b),
-    changing ? h("p", { class: "muted small" }, "Other browsers are signed out.") : null,
+    field(m.account.newPassword, a, m.account.newPasswordHint(min)),
+    field(m.account.repeatPassword, b),
+    changing ? h("p", { class: "muted small" }, m.account.othersSignedOut) : null,
   ], {
-    submit: changing ? "Change password" : "Save password",
+    submit: changing ? m.account.changePassword : m.account.savePassword,
     onsubmit: async () => {
-      if (a.value !== b.value) throw new Error("The passwords don't match.");
-      await apply(ctx, "PUT", "account/password", { password: a.value }, changing ? "Password changed." : "Password saved.");
+      if (a.value !== b.value) throw new Error(m.account.mismatch);
+      await apply(ctx, "PUT", "account/password", { password: a.value }, changing ? m.account.passwordChanged : m.account.passwordSaved);
     },
   });
 }
@@ -197,50 +201,49 @@ export function setPassword(ctx: Ctx, changing = false) {
 const FORGET = "forget-hint";
 function forgetHint(ctx: Ctx) {
   if (localStorage.getItem(FORGET) !== "show") return null;
-  const box = h("aside", { class: "suggest stack gap", "aria-label": "Saved owner key" },
-    two(h("strong", null, "Keep the owner key further from your agents"),
-      "Optional. If nikothine saved your owner key on this computer, other programs running as you can read it. Now that you have a passkey, you can remove that copy. Keep the key in your password manager first. nikothine gateway login stops working here afterwards."),
+  const box = h("aside", { class: "suggest stack gap", "aria-label": m.account.forgetLabel },
+    two(h("strong", null, m.account.forgetTitle), m.account.forgetText),
     ctx.copyable(`nikothine gateway owner forget ${location.origin}`),
-    h("div", null, button("Got it", () => { localStorage.setItem(FORGET, "done"); box.remove(); })));
+    h("div", null, button(m.account.gotIt, () => { localStorage.setItem(FORGET, "done"); box.remove(); })));
   return box;
 }
 
 const noPasskeys = () => {
-  if (location.hostname === "127.0.0.1") return `Passkeys need a host name. Open http://localhost:${location.port} to use one.`;
-  return "This browser doesn't support passkeys here.";
+  if (location.hostname === "127.0.0.1") return m.account.needsHost(`http://localhost:${location.port}`);
+  return m.account.unsupported;
 };
 
 export function accountPage(ctx: Ctx): (Node | null)[] {
   const v = view;
-  if (!v) return [h("p", { class: "muted" }, "Loading…")];
+  if (!v) return [h("p", { class: "muted" }, m.common.loading)];
   const can = !!v.rpId && passkeysWork();
-  const m = v.configured ?? ctx.methods();
+  const ways = v.configured ?? ctx.methods();
   return [
     h("section", null,
-      h("div", { class: "head" }, h("h2", { class: "grow" }, "Passkeys"), can ? button("Add passkey", fresh(ctx, () => addPasskey(ctx)), "primary") : null),
+      h("div", { class: "head" }, h("h2", { class: "grow" }, m.account.passkeys), can ? button(m.account.addPasskey, fresh(ctx, () => addPasskey(ctx)), "primary") : null),
       h("div", { class: "card" }, v.passkeys.length ? v.passkeys.map((k) => h("div", { class: "row" },
         tile(k.name),
-        two(h("span", { class: "bar" }, h("strong", null, k.name), k.synced ? pill("Synced") : null, k.here ? null : pill(`For ${k.domain}`, "warn")),
-          `Added ${ago(k.createdAt)} · ${k.usedAt ? `last used ${ago(k.usedAt)}` : "not used yet"}`),
-        button("Remove", fresh(ctx, () => confirmDo(`Remove ${k.name}?`, "It stops working here and other browsers are signed out. You may also want to delete it from your password manager.", "Remove",
-          () => apply(ctx, "DELETE", `account/passkeys/${encodeURIComponent(k.id)}`, undefined, "Passkey removed."))), "danger")))
-        : h("div", { class: "row muted" }, can ? "No passkeys yet. A passkey signs you in with Touch ID, your face or your device PIN." : noPasskeys())),
-      v.passkeys.length && m.ownerKey ? forgetHint(ctx) : null),
-    h("h2", null, "Password"),
-    h("div", { class: "card" }, m.password ? h("div", { class: "row" }, two("Gateway password", ["Set as ", h("code", null, "GATEWAY_PASSWORD"), " where this gateway is hosted."])) : null,
+        two(h("span", { class: "bar" }, h("strong", null, k.name), k.synced ? pill(m.account.synced) : null, k.here ? null : pill(m.account.forDomain(k.domain), "warn")),
+          m.account.added(ago(k.createdAt), k.usedAt ? ago(k.usedAt) : null)),
+        button(m.common.remove, fresh(ctx, () => confirmDo(m.manage.removeTitle(k.name), m.account.removeText, m.common.remove,
+          () => apply(ctx, "DELETE", `account/passkeys/${encodeURIComponent(k.id)}`, undefined, m.account.passkeyRemoved))), "danger")))
+        : h("div", { class: "row muted" }, can ? m.account.noPasskeys : noPasskeys())),
+      v.passkeys.length && ways.ownerKey ? forgetHint(ctx) : null),
+    h("h2", null, m.signin.password),
+    h("div", { class: "card" }, ways.password ? h("div", { class: "row" }, two(m.account.gatewayPassword, rich(m.account.setAs, { code: code("GATEWAY_PASSWORD") }))) : null,
     h("div", { class: "row" },
-      v.password ? two("Personal password", `Set ${ago(v.password.setAt)}`) : two(m.password ? "No extra password" : "No personal password", m.password ? "Optional. A second password you manage here." : "Optional. Useful where your passkey isn't available."),
-      v.password ? button("Change", fresh(ctx, () => setPassword(ctx, true))) : button("Set password", fresh(ctx, () => setPassword(ctx))),
-      v.password ? button("Remove", fresh(ctx, () => confirmDo("Remove your password?", `You can still sign in with a passkey or ${m.ownerKey ? "the owner key" : "the gateway password"}. Other browsers are signed out.`, "Remove",
-        () => apply(ctx, "DELETE", "account/password", undefined, "Password removed."))), "danger") : null)),
-    h("h2", null, "Sessions"),
+      v.password ? two(m.account.personal, m.account.personalSet(ago(v.password.setAt))) : two(ways.password ? m.account.noExtra : m.account.noPersonal, ways.password ? m.account.extraHint : m.account.personalHint),
+      v.password ? button(m.account.change, fresh(ctx, () => setPassword(ctx, true))) : button(m.account.setPassword, fresh(ctx, () => setPassword(ctx))),
+      v.password ? button(m.common.remove, fresh(ctx, () => confirmDo(m.account.removePasswordTitle, m.account.removePasswordText(ways.ownerKey), m.common.remove,
+        () => apply(ctx, "DELETE", "account/password", undefined, m.account.passwordRemoved))), "danger") : null)),
+    h("h2", null, m.account.sessions),
     h("div", { class: "card" }, h("div", { class: "row" },
-      two("Sign out everywhere", "Ends every dashboard session, including this one. Paired machines keep working."),
-      button("Sign out everywhere", () => confirmDo("Sign out everywhere?", "Every browser signed in to this dashboard has to sign in again.", "Sign out everywhere", ctx.signOut), "danger"))),
-    h("h2", null, "Recovery"),
+      two(m.account.everywhere, m.account.everywhereHint),
+      button(m.account.everywhere, () => confirmDo(m.account.everywhereTitle, m.account.everywhereText, m.account.everywhere, ctx.signOut), "danger"))),
+    h("h2", null, m.account.recovery),
     h("div", { class: "panel stack" },
-      m.password ? h("p", { class: "muted" }, "To change or reset the gateway password, set a new ", h("code", null, "GATEWAY_PASSWORD"), " where the gateway is hosted and redeploy or restart it. That signs everyone out, lifts any lockout and removes passkeys and the extra password. Connected services, machines and apps keep working.") : null,
-      m.ownerKey ? [h("p", { class: "muted" }, "The owner key (", h("code", null, "GATEWAY_ADMIN_PASSWORD"), ") always works. With it saved in nikothine, this opens the dashboard signed in:"),
+      ways.password ? h("p", { class: "muted" }, rich(m.account.recoveryPassword, { code: code("GATEWAY_PASSWORD") })) : null,
+      ways.ownerKey ? [h("p", { class: "muted" }, rich(m.account.recoveryOwner, { code: code("GATEWAY_ADMIN_PASSWORD") })),
       ctx.copyable(`nikothine gateway login ${location.origin}`)] : null),
   ];
 }
@@ -248,13 +251,13 @@ export function accountPage(ctx: Ctx): (Node | null)[] {
 /** A quiet suggestion after signing in with a link and having no other way in. */
 export function nudge(ctx: Ctx, dismiss: () => void, passkeyOnly = false) {
   if (passkeyOnly)
-    return h("aside", { class: "suggest bar nudge", "aria-label": "Set up sign-in" },
-      two(h("strong", null, "Add a passkey"), "Sign in faster, and still get in if too many wrong passwords lock sign-in for a while."),
-      button("Add passkey", () => addPasskey(ctx), "primary"),
-      button("Not now", dismiss, "quiet"));
-  return h("aside", { class: "suggest bar nudge", "aria-label": "Set up sign-in" },
-    two(h("strong", null, "Make signing in easier"), passkeysWork() ? "Add a passkey or a password so you can sign in from any browser." : "Set a password so you can sign in from any browser."),
-    passkeysWork() ? button("Add passkey", () => addPasskey(ctx), "primary") : null,
-    button("Set password", () => setPassword(ctx), passkeysWork() ? "" : "primary"),
-    button("Not now", dismiss, "quiet"));
+    return h("aside", { class: "suggest bar nudge", "aria-label": m.account.nudgeLabel },
+      two(h("strong", null, m.account.nudgePasskey), m.account.nudgePasskeyText),
+      button(m.account.addPasskey, () => addPasskey(ctx), "primary"),
+      button(m.account.notNow, dismiss, "quiet"));
+  return h("aside", { class: "suggest bar nudge", "aria-label": m.account.nudgeLabel },
+    two(h("strong", null, m.account.easier), passkeysWork() ? m.account.easierEither : m.account.easierPassword),
+    passkeysWork() ? button(m.account.addPasskey, () => addPasskey(ctx), "primary") : null,
+    button(m.account.setPassword, () => setPassword(ctx), passkeysWork() ? "" : "primary"),
+    button(m.account.notNow, dismiss, "quiet"));
 }

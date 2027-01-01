@@ -100,7 +100,7 @@ summary::-webkit-details-marker { display: none; }
 .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--soft); border-radius: var(--r); padding: 0; }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
 .menu { display: none; position: relative; }
-.menu nav { position: absolute; right: 0; top: 46px; width: 220px; padding: 6px; background: var(--raised); border-radius: 12px; box-shadow: var(--lift), 0 0 0 1px var(--edge); display: grid; }
+.menu nav { position: absolute; right: 0; top: 46px; width: max-content; min-width: min(220px, 100vw - 2 * var(--gutter)); max-width: calc(100vw - 2 * var(--gutter)); max-height: calc(100dvh - var(--top) - 12px); overflow-y: auto; padding: 6px; background: var(--raised); border-radius: 12px; box-shadow: var(--lift), 0 0 0 1px var(--edge); display: grid; }
 .menu nav a { padding: 10px 12px; color: var(--ink); text-decoration: none; border-radius: var(--r); }
 .menu nav a:hover, .menu nav a[aria-current] { background: var(--hover); }
 .search-open { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 11px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--raised); color: var(--soft); font-size: 14px; min-width: 210px; }
@@ -387,8 +387,9 @@ main h3 { font-size: 18px; line-height: 1.3; letter-spacing: -0.012em; font-weig
 /* Pages */
 .page { padding-top: clamp(48px, 7vw, 88px); }
 .page-head { margin-bottom: 56px; max-width: 720px; }
-.page-head h1, .lost h1 { font-size: clamp(38px, 5.4vw, 60px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 670; }
+.page-head h1, .lost h1 { font-size: clamp(min(10vw, 38px), 5.4vw, 60px); overflow-wrap: anywhere; line-height: 1.05; letter-spacing: -0.03em; font-weight: 670; }
 .page-head p { margin-top: 18px; font-size: 19px; color: var(--soft); }
+.page-head :is(.download-links, p a) { display: inline-block; max-width: 100%; }
 .page-head .actions { margin-top: 28px; }
 .doc-group { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px 40px; padding-block: 36px; border-top: 1px solid var(--edge); }
 .doc-group h2 { font-size: 20px; letter-spacing: -0.012em; line-height: 1.3; }
@@ -506,6 +507,11 @@ main h3 { font-size: 18px; line-height: 1.3; letter-spacing: -0.012em; font-weig
 .search mark { background: none; color: var(--accent); font-weight: 650; }
 .search-status { padding: 20px; color: var(--soft); }
 .search-status:empty { display: none; }
+
+/* Language switch */
+.lang { padding: 6px 10px; border-radius: var(--r); color: var(--soft); font-size: 14px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.lang:hover { color: var(--ink); background: var(--hover); }
+.lost > p.lost-other { margin: 24px 0 0; font-size: 15px; }
 
 /* Closing doorway */
 .closing { margin-top: clamp(64px, 9vw, 120px); }
@@ -703,4 +709,51 @@ main h3 { font-size: 18px; line-height: 1.3; letter-spacing: -0.012em; font-weig
 @media (min-width: 961px) and (max-width: 1100px) {
   .ways { grid-template-columns: 1fr 1fr; }
   .ways .shot { grid-column: 1 / -1; grid-row: auto; margin-top: 20px; }
+}
+
+/* Room for the language switch. */
+@media (max-width: 900px) {
+  .top-end > .btn:not(.star) { display: none; }
+}
+@media (max-width: 480px) {
+  .top-end > .lang { display: none; }
+}
+
+/* Japanese: system faces only, no tracking, and room for taller glyphs. */
+:root:lang(ja) {
+  --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK JP", "BIZ UDGothic", monospace;
+}
+html:lang(ja) body { line-height: 1.8; line-break: strict; overflow-wrap: break-word; }
+/* A Japanese word can otherwise shrink to a single character per line.
+   Wide tables scroll inside their labelled, keyboard-focusable region. */
+html:lang(ja) .table :is(th, td) { min-width: 7.5em; }
+html:lang(ja) .table th { word-break: keep-all; overflow-wrap: normal; }
+html:lang(ja) .table td:first-child { word-break: auto-phrase; }
+html:lang(ja) em { font-style: normal; font-weight: 640; }
+html:lang(ja) :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; line-height: 1.4; word-break: auto-phrase; font-feature-settings: "palt"; }
+/* Headings written with <wbr> break only there, in every browser. */
+html:lang(ja) :is(h1, h2, h3):has(wbr) { word-break: keep-all; overflow-wrap: anywhere; }
+html:lang(ja) .hero h1 { font-size: clamp(32px, 4.9vw, 62px); line-height: 1.3; }
+html:lang(ja) main h2 { font-size: clamp(26px, 3.1vw, 38px); }
+html:lang(ja) main h2.label { font-size: 13px; }
+html:lang(ja) .closing h2 { font-size: clamp(32px, 5vw, 60px); }
+html:lang(ja) .page-head h1, html:lang(ja) .lost h1 { font-size: clamp(30px, 4.2vw, 46px); }
+html:lang(ja) .doc h1 { font-size: clamp(27px, 3.2vw, 34px); }
+html:lang(ja) .prose h2 { font-size: 23px; }
+html:lang(ja) .prose h3 { font-size: 18.5px; }
+html:lang(ja) :is(.label, .eyebrow, .ledger thead th) { font-family: var(--sans); }
+@media (max-width: 780px) {
+  html:lang(ja) .hero h1 { font-size: clamp(25px, 8vw, 52px); }
+}
+@media (max-width: 1180px) {
+  html:lang(ja) .top-in { gap: 16px; }
+  html:lang(ja) .nav { gap: 0; }
+  html:lang(ja) .nav a { padding-inline: 8px; font-size: 14px; }
+  html:lang(ja) .top-end > .btn:not(.star) { display: none; }
+}
+@media (max-width: 1040px) {
+  html:lang(ja) .search-open { width: 36px; min-width: 0; padding: 0; justify-content: center; }
+  html:lang(ja) .search-open :is(span, kbd) { display: none; }
+  html:lang(ja) .top-end .star { display: none; }
 }

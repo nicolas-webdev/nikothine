@@ -45,6 +45,7 @@
     "allow-open-gateway",
     "allow-run-in-terminal",
     "allow-open-agent",
+    "allow-set-language",
     "allow-show-status",
     "allow-take-install-link",
     "allow-set-profile-menu",

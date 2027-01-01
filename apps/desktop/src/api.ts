@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { createContext, useContext } from "react";
 import type {
@@ -115,7 +116,7 @@ const browser = import.meta.env.DEV && !desktop ? (await import("./dev/fake")).f
 
 export async function selectMachine(destination: Destination | null): Promise<number> {
   if (browser) {
-    if (destination) throw new Error("SSH connections are available in the desktop app.");
+    if (destination) throw new Error(t("SSH connections are available in the desktop app."));
     return 0;
   }
   return invoke("select_machine", { destination });
@@ -235,7 +236,7 @@ export const MachineContext = createContext<Workspace | null>(null);
 
 export function useMachine() {
   const value = useContext(MachineContext);
-  if (!value) throw new Error("No machine selected");
+  if (!value) throw new Error(t("No machine selected"));
   return value;
 }
 

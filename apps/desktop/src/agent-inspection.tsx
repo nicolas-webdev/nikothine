@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { desktop, useMachine } from "./api";
+import { t } from "./i18n";
 import { loadedIn } from "./summary";
 import type { AgentId, CodingApp, Instructions, Scan } from "./types";
 import { Badge, Button, Heading } from "./ui";
@@ -52,12 +53,18 @@ export function ProviderFolders({ providers, id }: { providers?: Provider[]; id:
   return (
     <div className="mt-1 text-[12px] leading-[18px] text-soft [overflow-wrap:anywhere]">
       {folders.map(({ agent, path, standard }, i) => (
-        <p key={i}><b className="font-medium text-ink">{agent}</b> · {path} {standard === path ? "(standard)" : `(separate from ${standard})`}</p>
+        <p key={i}><b className="font-medium text-ink">{agent}</b> · {path} {standard === path ? t("(standard)") : t("(separate from {path})", { path: standard })}</p>
       ))}
-      {folders.length ? "Configured folders only. The active account may differ." : "No explicit provider folder verified."}
+      {folders.length ? t("Configured folders only. The active account may differ.") : t("No explicit provider folder verified.")}
     </div>
   );
 }
+
+// The settings reader names a few values and marks a Codex profile. Everything else is data.
+const value = (text: string | null) => (text === "Custom or hidden" ? t("Custom or hidden") : text);
+const PROFILE = " (selected profile)";
+const sourceName = (source: string) =>
+  source.endsWith(PROFILE) ? t("{source} (selected profile)", { source: source.slice(0, -PROFILE.length) }) : source;
 
 export function Preferences({ rows }: { rows: Preference[] }) {
   const values = (key: "model" | "channel") => {
@@ -66,15 +73,15 @@ export function Preferences({ rows }: { rows: Preference[] }) {
     if (!last) return null;
     return (
       <p key={key}>
-        <span className="text-soft">{key === "model" ? "Model" : "Update channel"} · </span>
-        <strong className="font-medium">{last[key]}</strong> · {last.source}
+        <span className="text-soft">{key === "model" ? t("Model") : t("Update channel")} · </span>
+        <strong className="font-medium">{value(last[key])}</strong> · {sourceName(last.source)}
         {sources.slice(0, -1).reverse().map((row) => (
-          <span key={row.source} className="block text-soft">Overrides {row[key]} from {row.source}</span>
+          <span key={row.source} className="block text-soft">{t("Overrides {value} from {source}", { value: value(row[key])!, source: sourceName(row.source) })}</span>
         ))}
       </p>
     );
   };
-  return <>{values("model") ?? <p className="text-soft">No model verified</p>}{values("channel")}</>;
+  return <>{values("model") ?? <p className="text-soft">{t("No model verified")}</p>}{values("channel")}</>;
 }
 
 export function effective(scan: Scan, id: AgentId, instructions: Instructions | null) {
@@ -83,11 +90,11 @@ export function effective(scan: Scan, id: AgentId, instructions: Instructions | 
     label: entry.call_name, path: entry.path, key: JSON.stringify([entry.call_name, hashes.get(entry.copy ?? "") ?? entry.path, entry.automatic]),
   }));
   const servers = scan.servers.flatMap((server) => server.places.filter((p) => p.agent === id && p.on !== false).map((p) => ({
-    label: p.name + (p.on === null ? " · unknown" : ""), path: p.path, key: JSON.stringify([p.name, server.identity_hash, p.on]),
+    label: p.on === null ? t("{name} · unknown", { name: p.name }) : p.name, path: p.path, key: JSON.stringify([p.name, server.identity_hash, p.on]),
   })));
   const agent = instructions?.agents.find((item) => item.agent === id);
   const files = agent?.files.filter((file) => file.load.state === "loaded").map((file) => ({
-    label: [file.reach === "this_project" ? "Project" : "Personal", file.imported_by && "imported", file.on_demand && "on demand"].filter(Boolean).join(" · "),
+    label: [file.reach === "this_project" ? t("Project") : t("Personal"), file.imported_by && t("imported"), file.on_demand && t("on demand")].filter(Boolean).join(" · "),
     path: file.path, key: JSON.stringify([file.digest, file.on_demand]),
   }));
   return { skills, servers, files };
@@ -110,17 +117,17 @@ export function differences(rows: Item[], other: Item[], ordered: boolean) {
 
 function Sources({ title, rows, other, home, ordered = false }: { title: string; rows?: Item[]; other?: Item[]; home: string; ordered?: boolean }) {
   const [open, setOpen] = useState(false);
-  if (!rows) return <p>{title} unavailable</p>;
+  if (!rows) return <p>{t("{title} unavailable", { title })}</p>;
   const marks = other ? differences(rows, other, ordered) : [];
   const different = marks.filter(Boolean).length;
-  if (!rows.length) return <p className="text-soft">{title} · 0 found</p>;
+  if (!rows.length) return <p className="text-soft">{t("{title} · 0 found", { title })}</p>;
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer font-medium">{title} · {rows.length}{other && different > 0 && <span className="text-accent"> · {different} different</span>}</summary>
+      <summary className="cursor-pointer font-medium">{title} · {rows.length}{other && different > 0 && <span className="text-accent"> · {t("{count} different", { count: String(different) })}</span>}</summary>
       {open && <ol className="mt-1 list-decimal space-y-1 pl-5">
         {rows.map(({ label, path }, i) => (
           <li key={i}>
-            {label}{marks[i] && <span className="text-accent"> · different</span>}
+            {label}{marks[i] && <span className="text-accent"> · {t("different")}</span>}
             <span className="block text-soft">{short(path, home)}</span>
           </li>
         ))}
@@ -141,50 +148,50 @@ export function AgentInspection({ scan, home, instructions, state }: {
   const sides = [left, right].flatMap((agent) => agent ? [{ agent, ...effective(scan, agent.id, result?.project ?? instructions) }] : []);
   if (!local && !sides.length) return null;
   return (
-    <section className="mt-5 text-[13px] leading-5 [overflow-wrap:anywhere]" aria-label="Setup inspection">
+    <section className="mt-5 text-[13px] leading-5 [overflow-wrap:anywhere]" aria-label={t("Setup inspection")}>
       {sides.length > 0 && <>
-        <Heading>{right ? "Compare loaded setups" : "Loaded setup"}</Heading>
+        <Heading>{right ? t("Compare loaded setups") : t("Loaded setup")}</Heading>
         <div className="panel space-y-3 px-4 py-3">
           {local && <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 font-medium">{data?.folder ? short(data.folder, home) : "Personal settings"}</span>
-            {data?.folder && <Button size="sm" disabled={busy} onClick={() => inspect(false)}>Personal only</Button>}
-            <Button size="sm" disabled={busy} onClick={() => inspect(true)}>{data?.folder ? "Change project…" : "Choose project…"}</Button>
+            <span className="min-w-0 flex-1 font-medium">{data?.folder ? short(data.folder, home) : t("Personal settings")}</span>
+            {data?.folder && <Button size="sm" disabled={busy} onClick={() => inspect(false)}>{t("Personal only")}</Button>}
+            <Button size="sm" disabled={busy} onClick={() => inspect(true)}>{data?.folder ? t("Change project…") : t("Choose project…")}</Button>
           </div>}
           <div className="grid gap-4 @min-[520px]:grid-cols-2">
             {sides.map(({ agent, skills, servers, files }, i) => {
               const other = sides[1 - i];
               return (
                 <div key={i} className="min-w-0 space-y-2">
-                  {right ? <select aria-label={i ? "Second agent" : "First agent"} value={agent.id}
+                  {right ? <select aria-label={i ? t("Second agent") : t("First agent")} value={agent.id}
                     className="w-full rounded-control bg-field px-2 py-1.5 font-medium"
                     onChange={(e) => (i ? setSecond : setFirst)(e.target.value as AgentId)}>
                     {scan.agents.map((a) => <option key={a.id} value={a.id} disabled={i === 1 && a.id === left?.id}>{a.name}</option>)}
                   </select> : <b>{agent.name}</b>}
                   {data && <Preferences rows={data.preferences.filter((p) => p.agent === agent.id)} />}
-                  <Sources ordered title="Instructions in reading order" rows={files} other={other?.files} home={home} />
-                  <Sources title="Loaded skills" rows={skills} other={other?.skills} home={home} />
-                  <Sources title="MCP servers" rows={servers} other={other?.servers} home={home} />
+                  <Sources ordered title={t("Instructions in reading order")} rows={files} other={other?.files} home={home} />
+                  <Sources title={t("Loaded skills")} rows={skills} other={other?.skills} home={home} />
+                  <Sources title={t("MCP servers")} rows={servers} other={other?.servers} home={home} />
                 </div>
               );
             })}
           </div>
           <p className="text-[12px] leading-[17px] text-soft">
-            {data && "Project settings can override personal defaults. Claude’s local file wins over shared settings. Trust, policy and launch options can change the result. "}
-            Skills and servers use the machine scan. Differences compare skill names, content and invocation, instruction content, order and loading mode, and server identities. Disabled items are omitted.
+            {data && <>{t("Project settings can override personal defaults. Claude’s local file wins over shared settings. Trust, policy and launch options can change the result.")} </>}
+            {t("Skills and servers use the machine scan. Differences compare skill names, content and invocation, instruction content, order and loading mode, and server identities. Disabled items are omitted.")}
           </p>
-          {scan.problems.length > 0 && <p className="text-limited">Some scan results are incomplete.</p>}
+          {scan.problems.length > 0 && <p className="text-limited">{t("Some scan results are incomplete.")}</p>}
         </div>
       </>}
-      {busy && <p role="status" className="mt-2 text-soft">Reading settings…</p>}
-      {error && <p role="alert" className="mt-2 text-limited">Could not refresh settings. Check the selected folder and try again.</p>}
-      {!!data?.skipped.length && <p className="mt-2 text-limited">Skipped unreadable, linked or oversized settings. Results may be incomplete. {data.skipped.join(", ")}</p>}
+      {busy && <p role="status" className="mt-2 text-soft">{t("Reading settings…")}</p>}
+      {error && <p role="alert" className="mt-2 text-limited">{t("Could not refresh settings. Check the selected folder and try again.")}</p>}
+      {!!data?.skipped.length && <p className="mt-2 text-limited">{t("Skipped unreadable, linked or oversized settings. Results may be incomplete.")} {data.skipped.join(", ")}</p>}
       {!!data?.extras.length && <>
-        <Heading>Other local agents</Heading>
+        <Heading>{t("Other local agents")}</Heading>
         <ul className="card">
           {data.extras.map(({ name, binary, files }) => (
             <li key={name} className="px-4 py-3">
-              <h3 className="flex flex-wrap items-center gap-2 font-semibold">{name} <Badge>Read only</Badge></h3>
-              <p className="text-soft">{[binary && "Command found", ...files].filter(Boolean).join(" · ")}</p>
+              <h3 className="flex flex-wrap items-center gap-2 font-semibold">{name} <Badge>{t("Read only")}</Badge></h3>
+              <p className="text-soft">{[binary && t("Command found"), ...files].filter(Boolean).join(" · ")}</p>
               <Preferences rows={data.preferences.filter((p) => p.agent === name)} />
             </li>
           ))}

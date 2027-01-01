@@ -7,6 +7,7 @@ import { syncPeers } from "../machines";
 import { link } from "../route";
 import { githubStatus } from "../sync";
 import { plural } from "../words";
+import { t } from "../i18n";
 
 export type SyncTab = "agents" | "github" | "machines";
 
@@ -32,17 +33,17 @@ export function SyncWays({ overview, active }: {
   const { comparison, peers, github } = overview;
   const last = machineStatus(overview.checks ?? []);
   const ways: { id: SyncTab; title: string; status: string; warn: boolean }[] = [
-    { id: "agents", title: "Between agents", status: comparison.status, warn: comparison.changed > 0 },
-    { id: "github", title: "GitHub", status: github, warn: overview.connectionError || !!overview.pendingGitHub },
-    { id: "machines", title: "Machines", status: last?.status ?? (peers.length ? plural(peers.length, "other machine") : "No saved machines"), warn: !!last?.needs },
+    { id: "agents", title: t("Between agents"), status: comparison.status, warn: comparison.changed > 0 },
+    { id: "github", title: t("GitHub"), status: github, warn: overview.connectionError || !!overview.pendingGitHub },
+    { id: "machines", title: t("Machines"), status: last?.status ?? (peers.length ? plural(peers.length, "other machine") : t("No saved machines")), warn: !!last?.needs },
   ];
   return (
     <div className="-mt-3 text-[12px] leading-[18px] text-soft">
-      <ul aria-label="Sync status" className="flex flex-wrap gap-x-5 gap-y-1">
+      <ul aria-label={t("Sync status")} className="flex flex-wrap gap-x-5 gap-y-1">
         {ways.map(({ id, title, status, warn }) => {
           const body = (
             <>
-              <span className="font-medium text-ink">{title}:</span>{" "}
+              <span className="font-medium text-ink">{t("{title}:", { title })}</span>{" "}
               <span className={`tabular-nums ${warn ? "text-limited" : ""}`}>{status}</span>
             </>
           );
@@ -56,7 +57,9 @@ export function SyncWays({ overview, active }: {
         })}
       </ul>
       {comparison.changed > 0 && (
-        <p className="mt-1 text-limited">{plural(comparison.changed, "difference")} you kept {comparison.changed === 1 ? "has" : "have"} changed.</p>
+        <p className="mt-1 text-limited">{comparison.changed === 1
+          ? t("{differences} you kept has changed.", { differences: plural(comparison.changed, "difference") })
+          : t("{differences} you kept have changed.", { differences: plural(comparison.changed, "difference") })}</p>
       )}
     </div>
   );

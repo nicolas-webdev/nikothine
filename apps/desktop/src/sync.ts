@@ -4,7 +4,8 @@ import { type Kept, type Seen, changesSince, fingerprint, keptKey } from "./kept
 import { mapCellKind, skillBand } from "./map-layout";
 import { placeState } from "./mcp-list";
 import { hasSource, isLoaded } from "./summary";
-import { order, plural } from "./words";
+import { list, order, plural } from "./words";
+import { language, t, type Message } from "./i18n";
 import { storage } from "./storage";
 
 /** Where one agent stands with something that could be in all of them. */
@@ -155,11 +156,11 @@ export function agentComparison(scan: Scan, differing: string[], intent: Intent 
   const total = skillChanges.length + serverChanges.length;
   const keeps = skillKept.length + serverKept.length;
   const changed = [...skillChanges, ...serverChanges].filter((row) => row.standing === "changed").length;
-  const status = scan.problems.length ? "Partial scan"
-    : scan.agents.length < 2 ? "Needs two agents"
-      : !skills.length && !servers.length ? "Nothing to compare"
-        : total ? `${plural(total, "item")} to review${keeps ? ` · ${keeps} kept` : ""}`
-          : keeps ? `Nothing to review · ${keeps} kept` : "No differences found";
+  const status = scan.problems.length ? t("Partial scan")
+    : scan.agents.length < 2 ? t("Needs two agents")
+      : !skills.length && !servers.length ? t("Nothing to compare")
+        : total ? keeps ? t("{items} to review · {kept} kept", { items: plural(total, "item"), kept: keeps }) : t("{items} to review", { items: plural(total, "item") })
+          : keeps ? t("Nothing to review · {kept} kept", { kept: keeps }) : t("No differences found");
   return { skills, servers, skillChanges, serverChanges, skillKept, serverKept, total, changed, status };
 }
 
@@ -181,15 +182,15 @@ export function stillKept(kept: Kept[], { skills, servers }: Pick<ReturnType<typ
 }
 
 export function githubStatus(cloud: Pick<CloudSync, "connection" | "waiting" | "plan" | "busy" | "error">, remote: boolean) {
-  if (remote) return "On this Mac only";
-  if (cloud.error) return "Check connection";
-  if (!cloud.connection) return "Checking…";
-  if (!cloud.connection.repo) return "Not connected";
-  if (cloud.busy) return "Comparing…";
+  if (remote) return t("On this Mac only");
+  if (cloud.error) return t("Check connection");
+  if (!cloud.connection) return t("Checking…");
+  if (!cloud.connection.repo) return t("Not connected");
+  if (cloud.busy) return t("Comparing…");
   const conflicts = cloud.plan?.conflicts.filter((item) => !item.keep).length;
   if (conflicts) return plural(conflicts, "conflict");
-  if (cloud.waiting) return `${plural(cloud.waiting, "change")} to review`;
-  return cloud.plan ? "Up to date" : "Awaiting comparison";
+  if (cloud.waiting) return t("{changes} to review", { changes: plural(cloud.waiting, "change") });
+  return cloud.plan ? t("Up to date") : t("Awaiting comparison");
 }
 
 const openFirst = (a: Spread<unknown>, b: Spread<unknown>) =>
@@ -203,44 +204,53 @@ export function grouped(steps: SyncStep[]): SyncStep[] {
     const all = steps.filter((s) => s.thing === thing);
     return all.length ? [{ key: thing, thing, name, step: "change", undone: false, parts: all.map((s) => ({ name: s.name, step: s.step })) }] : [];
   };
-  return [...steps.filter((s) => s.thing !== "mcp" && s.thing !== "ignored"), ...whole("mcp", "MCP server list"), ...whole("ignored", "Ignored problems")];
+  return [...steps.filter((s) => s.thing !== "mcp" && s.thing !== "ignored"), ...whole("mcp", t("MCP server list")), ...whole("ignored", t("Ignored problems"))];
 }
 
 /** What the button does, with the direction in words. */
 export function syncWords(plan: Steps): string {
   const [up, down] = [grouped(plan.up), grouped(plan.down)];
-  if (up.length && down.length) return `Upload ${up.length} and download ${down.length}`;
-  if (up.length) return `Upload ${plural(up.length, "change")}`;
-  return down.length ? `Download ${plural(down.length, "change")}` : "Nothing to sync";
+  if (up.length && down.length) return t("Upload {up} and download {down}", { up: up.length, down: down.length });
+  if (up.length) return t("Upload {changes}", { changes: plural(up.length, "change") });
+  return down.length ? t("Download {changes}", { changes: plural(down.length, "change") }) : t("Nothing to sync");
 }
 
 /** What one step does to the side that gets it. */
 export function stepWords({ thing, step, undone }: Pick<SyncStep, "thing" | "step"> & { undone?: boolean }, to: "github" | "mac"): string {
-  if (thing === "mcp") return "Only names, and on or off. No server is set up anywhere";
-  if (undone) return "You undid the download. Uploading puts your older version back on GitHub, for all your Macs";
-  const there = to === "github" ? "GitHub" : "this Mac";
-  return { add: `New on ${there}`, change: `Replaces the version on ${there}`, remove: `Deleted from ${there}` }[step];
+  if (thing === "mcp") return t("Only names, and on or off. No server is set up anywhere");
+  if (undone) return t("You undid the download. Uploading puts your older version back on GitHub, for all your Macs");
+  return to === "github"
+    ? { add: t("New on GitHub"), change: t("Replaces the version on GitHub"), remove: t("Deleted from GitHub") }[step]
+    : { add: t("New on this Mac"), change: t("Replaces the version on this Mac"), remove: t("Deleted from this Mac") }[step];
 }
 
 /** "1 file added, 2 changed" */
 export function partWords({ thing, step, parts }: Pick<SyncStep, "thing" | "step" | "parts">): string {
   if (step === "remove" || !parts.length) return "";
-  const what = { profile: "skill", mcp: "entry", ignored: "problem", skill: "file", instruction: "file" }[thing];
+  const what = ({ profile: "skill", mcp: "entry", ignored: "problem", skill: "file", instruction: "file" } as const)[thing];
   const several = what === "entry" ? "entries" : `${what}s`;
   if (step === "add") return plural(parts.length, what, several);
-  const names: [Move, string][] = [["add", "added"], ["change", "changed"], ["remove", "removed"]];
-  const some = names.flatMap(([move, word]) => {
+  // The first names what is counted. The ones after it only count.
+  const names: [Move, (items: string) => string, (count: number) => string][] = [
+    ["add", (items) => t("{items} added", { items }), (count) => t("{count} added", { count })],
+    ["change", (items) => t("{items} changed", { items }), (count) => t("{count} changed", { count })],
+    ["remove", (items) => t("{items} removed", { items }), (count) => t("{count} removed", { count })],
+  ];
+  const some = names.flatMap(([move, named, counted]) => {
     const count = parts.filter((p) => p.step === move).length;
-    return count ? [[count, word] as const] : [];
+    return count ? [{ count, named, counted }] : [];
   });
-  return some.map(([count, word], i) => (i ? `${count} ${word}` : `${plural(count, what, several)} ${word}`)).join(", ");
+  return some.map(({ count, named, counted }, i) => (i ? counted(count) : named(plural(count, what, several))))
+    .reduce((first, next) => t("{first}, {next}", { first, next }));
 }
 
 /** What follows from the side you keep, when both changed. */
 export function keepWords({ keep, deleted }: Pick<Conflict, "keep" | "deleted">): string {
-  if (!keep) return "Stays as it is on both sides until you choose";
-  const [to, there] = keep === "mac" ? ["Upload", "GitHub"] : ["Download", "this Mac"];
-  return deleted === keep ? `${to}: deletes it from ${there}` : deleted ? `${to}: puts it back on ${there}` : `${to}: replaces the version on ${there}`;
+  if (!keep) return t("Stays as it is on both sides until you choose");
+  if (keep === "mac") {
+    return deleted === keep ? t("Upload: deletes it from GitHub") : deleted ? t("Upload: puts it back on GitHub") : t("Upload: replaces the version on GitHub");
+  }
+  return deleted === keep ? t("Download: deletes it from this Mac") : deleted ? t("Download: puts it back on this Mac") : t("Download: replaces the version on this Mac");
 }
 
 export type ServerComparison = Listing & {
@@ -305,4 +315,49 @@ export function readMoved(text = storage.getItem(MOVED)): Moved | null {
   } catch {
     return null;
   }
+}
+
+/** The sync engine writes these subjects to GitHub in English. Keep arbitrary
+ * commit subjects out of the general message translator. */
+const versionSteps = [
+  "Add skill {name}",
+  "Add profile {name}",
+  "Add MCP server {name}",
+  "Add instructions {name}",
+  "Change skill {name}",
+  "Change profile {name}",
+  "Change MCP server {name}",
+  "Change instructions {name}",
+  "Delete skill {name}",
+  "Delete profile {name}",
+  "Delete MCP server {name}",
+  "Delete instructions {name}",
+] as const satisfies readonly Message[];
+
+export function versionTitle(subject: string): string {
+  if (language === "en") return subject;
+  if (subject === "Sync nikothine") return t("Sync nikothine");
+  const restore = /^Go back to version ([a-f0-9]{7})$/.exec(subject);
+  if (restore) return t("Go back to version {version}", { version: restore[1]! });
+  if (!/^[ACDU]/.test(subject)) return subject;
+  const parts = subject.split(/, (?=(?:add|change|delete) (?:skill|profile|MCP server|instructions) |update ignored problems$|\d+ more(?:, |$))/);
+  const changes: string[] = [];
+  for (const part of parts) {
+    if (part === "Update ignored problems" || part === "update ignored problems") {
+      changes.push(t("Update ignored problems"));
+      continue;
+    }
+    const more = /^(\d+) more$/.exec(part);
+    if (more) {
+      changes.push(t("{count} more", { count: more[1]! }));
+      continue;
+    }
+    const step = part[0]!.toUpperCase() + part.slice(1);
+    const key = versionSteps.find(k => step.startsWith(k.slice(0, -"{name}".length)));
+    if (!key) return subject;
+    const name = part.slice(key.length - "{name}".length);
+    if (!name) return subject;
+    changes.push(t(key, { name }));
+  }
+  return list(changes);
 }

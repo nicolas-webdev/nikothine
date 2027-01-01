@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { site, siteRoot, repoRoot } from "./config.mjs";
+import { site, siteRoot, repoRoot, languages } from "./config.mjs";
 import { serve } from "./serve.mjs";
 
 const outDir = path.join(siteRoot, "node_modules/.cache/dev");
@@ -35,6 +35,6 @@ const later = () => {
 for (const d of [path.join(siteRoot, "src"), path.join(siteRoot, "build"), ...["docs", "assets"].map((d) => path.join(repoRoot, d))]) {
   if (fs.existsSync(d)) fs.watch(d, { recursive: true }, later);
 }
-fs.watchFile(path.join(repoRoot, "CHANGELOG.md"), { interval: 1000 }, later);
+for (const { changelogFile } of Object.values(languages)) fs.watchFile(path.join(repoRoot, changelogFile), { interval: 1000 }, later);
 await serve(outDir, port, { clients });
 console.log(`Dev server on http://127.0.0.1:${port}${site.base}/`);

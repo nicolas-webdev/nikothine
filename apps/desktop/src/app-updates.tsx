@@ -10,6 +10,7 @@ import {
   canUpdateLocal,
   confirmLabel,
   direction,
+  directionLabel,
   remoteVersion,
   versionLabel,
   localState,
@@ -26,13 +27,28 @@ import {
 
 const useReleased = () => useSyncExternalStore(watchReleaseChannel, onReleaseChannel);
 import { Badge, Button, Icon, Path } from "./ui";
+import { backendText, rich, t } from "./i18n";
+
+// Deploying multiple machines is one operation. The screen that started it
+// can unmount while the next machine is still waiting its turn.
+let deployment = "";
+const deployListeners = new Set<() => void>();
+function subscribeToDeployment(listener: () => void) {
+  deployListeners.add(listener);
+  return () => void deployListeners.delete(listener);
+}
+function setDeployment(label: string) {
+  deployment = label;
+  for (const notify of deployListeners) notify();
+}
+export const useDeployment = () => useSyncExternalStore(subscribeToDeployment, () => deployment);
 
 export function useAppUpdates(targets: Destination[]) {
   const [local, setLocal] = useState<Local | null>(null);
   const [localError, setLocalError] = useState("");
   const [reports, setReports] = useState(new Map<string, Updated>());
   const [checking, setChecking] = useState("");
-  const [busy, setBusy] = useState("");
+  const busy = useDeployment();
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -61,7 +77,7 @@ export function useAppUpdates(targets: Destination[]) {
     } catch (e) {
       if (readGeneration.current !== generation) return;
       setLocal(null);
-      setLocalError(String(e));
+      setLocalError(backendText(String(e)));
     }
     if (list.length) {
       setChecking(list.length === 1 ? address(list[0]!) : `${list.length} managed machines`);
@@ -76,7 +92,7 @@ export function useAppUpdates(targets: Destination[]) {
         seen(label);
       } catch (e) {
         if (readGeneration.current !== generation) return;
-        errors.push(`${label}: ${String(e)}`);
+        errors.push(`${label}: ${backendText(String(e))}`);
         setReports(old => { const next = new Map(old); next.delete(label); return next; });
       }
     }));
@@ -116,7 +132,7 @@ export function useAppUpdates(targets: Destination[]) {
       seen(label);
     } catch (e) {
       if (readGeneration.current !== generation) return;
-      setError(`${label}: ${String(e)}`);
+      setError(`${label}: ${backendText(String(e))}`);
       setReports(old => { const next = new Map(old); next.delete(label); return next; });
     }
     if (readGeneration.current === generation) setChecking("");
@@ -127,14 +143,14 @@ export function useAppUpdates(targets: Destination[]) {
     const completed: string[] = [];
     for (const report of items) {
       const label = address(report);
-      setBusy(label);
+      setDeployment(label);
       try {
         const after = await invoke<Updated>("deploy_machine", { preview: report, action });
         setReports(old => new Map(old).set(label, after));
         seen(label);
         completed.push(label);
       } catch (e) {
-        failed.push(`${label}: ${String(e)}`);
+        failed.push(`${label}: ${backendText(String(e))}`);
         setReports(old => { const next = new Map(old); next.delete(label); return next; });
       }
     }
@@ -147,27 +163,24 @@ export function useAppUpdates(targets: Destination[]) {
       const { failed, completed } = await runRemotes(current.targets, current.action);
       setError([inspectionError, failed.join(" ")].filter(Boolean).join(" "));
       if (completed.length) {
-        setResult(`Verified on ${completed.join(", ")}. Reconnect or reopen the app to use the changed build.`);
+        setResult(t("Verified on {machines}. Reconnect or reopen the app to use the changed build.", { machines: completed.join(t(", ")) }));
       }
-      setBusy("");
       return;
     }
     if (current.kind === "all") {
       const { failed, completed } = await runRemotes(current.targets, "install");
       if (failed.length) {
-        if (completed.length) setResult(`Verified on ${completed.join(", ")}.`);
-        setError([inspectionError, `${failed.join(" ")} This Mac was not updated.`].filter(Boolean).join(" "));
-        setBusy("");
+        if (completed.length) setResult(t("Verified on {machines}.", { machines: completed.join(t(", ")) }));
+        setError([inspectionError, t("{errors} This Mac was not updated.", { errors: failed.join(" ") })].filter(Boolean).join(" "));
         return;
       }
-      if (completed.length) setResult(`Verified on ${completed.join(", ")}.`);
+      if (completed.length) setResult(t("Verified on {machines}.", { machines: completed.join(t(", ")) }));
     }
     if (!current.report) {
       setError(inspectionError);
-      setBusy("");
       return;
     }
-    setBusy("This Mac");
+    setDeployment("This Mac");
     try {
       const after = await invoke<Local>("deploy_local", { preview: current.report });
       setLocal(after);
@@ -178,31 +191,34 @@ export function useAppUpdates(targets: Destination[]) {
       setResult((before) => (before ? `${before} ` : "") + (
         appChanged
           ? after.restart
-            ? "Updated This Mac. Reopening the app in the new version…"
-            : `Updated ${after.path}. Open it to use the new version.`
-          : "Updated local CLI and helpers."),
+            ? t("Updated This Mac. Reopening the app in the new version…")
+            : t("Updated {path}. Open it to use the new version.", { path: after.path })
+          : t("Updated local CLI and helpers.")),
       );
       setError(inspectionError);
     } catch (e) {
-      setError([inspectionError, String(e)].filter(Boolean).join(" "));
+      setError([inspectionError, backendText(String(e))].filter(Boolean).join(" "));
       try {
         setLocal(await invoke<Local>("inspect_local"));
       } catch (readError) {
         setLocal(null);
-        setLocalError(String(readError));
+        setLocalError(backendText(String(readError)));
       }
     }
-    setBusy("");
   }
 
   async function confirmPlan() {
-    if (!plan) return;
+    if (!plan || deployment) return;
     const current = plan;
     readGeneration.current++;
     setChecking("");
     setPlan(null);
     setResult("");
-    await deploy(current);
+    try {
+      await deploy(current);
+    } finally {
+      setDeployment("");
+    }
   }
 
   function reset() {
@@ -239,13 +255,18 @@ export function UpdateStatus({ busy, checking, error, result }: {
   result: string;
 }) {
   if (!busy && !checking && !error && !result) return null;
+  // `busy` and `checking` are also read as data, so they are worded only here.
+  const many = checking.match(/^(\d+) managed machines$/);
+  const shown = (name: string) => name === "This Mac" ? t("This Mac") : name;
   return (
     <>
       {(busy || checking) && (
         <div role="status" className="mb-3 flex items-center gap-2 panel px-3 py-2 text-[12px] leading-4">
           <Icon name="reload" className="spin-slow size-3.5 shrink-0 text-soft" />
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {busy ? <>Working on <span className="font-medium text-ink">{busy}</span>…</> : <>Checking <span className="font-medium text-ink">{checking}</span>…</>}
+            {busy
+              ? rich("Working on {machine}…", { machine: <span className="font-medium text-ink">{shown(busy)}</span> })
+              : rich("Checking {machine}…", { machine: <span className="font-medium text-ink">{many ? t("{count} managed machines", { count: many[1]! }) : shown(checking)}</span> })}
           </span>
         </div>
       )}
@@ -265,7 +286,7 @@ export function UpdateStatus({ busy, checking, error, result }: {
   );
 }
 
-export function AppUpdatesCard({ local, localError, reports, listCount, locked, checking, onUpdate, onCheck, updateLabel = "Review updates", alwaysUpdate, secondary }: {
+export function AppUpdatesCard({ local, localError, reports, listCount, locked, checking, onUpdate, onCheck, updateLabel = t("Review updates"), alwaysUpdate, secondary }: {
   local: Local | null;
   localError: string;
   reports: Map<string, Updated>;
@@ -286,36 +307,39 @@ export function AppUpdatesCard({ local, localError, reports, listCount, locked, 
   const hasUpdates = !!localReport || updates.length > 0;
   const checked = reports.size;
   const localLabels = localItems.map(part => part.label);
+  const join = (first: string, last: string) => t("{first} and {last}", { first, last });
   const localText = localLabels.length > 1
-    ? `${localLabels.slice(0, -1).join(", ")} and ${localLabels[localLabels.length - 1]}`
+    ? join(localLabels.slice(0, -1).join(t(", ")), localLabels[localLabels.length - 1]!)
     : localLabels[0];
   const parts = [
-    ...(localReport ? [localText || "This Mac"] : []),
-    ...(updates.length ? [`${updates.length} managed ${updates.length === 1 ? "machine" : "machines"}`] : []),
+    ...(localReport ? [localText || t("This Mac")] : []),
+    ...(updates.length ? [updates.length === 1
+      ? t("{count} managed machine", { count: updates.length })
+      : t("{count} managed machines", { count: updates.length })] : []),
   ];
-  const targetsText = parts.length > 1 ? `${parts[0]} and ${parts.slice(1).join(" and ")}` : parts[0] ?? "";
+  const targetsText = parts.length > 1 ? join(parts[0]!, parts[1]!) : parts[0] ?? "";
   const summary = hasUpdates
-    ? released ? `A newer version is ready to copy to ${targetsText}.` : `Different builds are available for ${targetsText}.`
-    : !local ? released ? "Checking installed versions…" : "Checking installed builds…"
-      : checked < listCount ? "Some managed machines haven’t been checked."
-      : released ? "Nothing to copy to other machines." : "No eligible changes found.";
+    ? released ? t("A newer version is ready to copy to {targets}.", { targets: targetsText }) : t("Different builds are available for {targets}.", { targets: targetsText })
+    : !local ? released ? t("Checking installed versions…") : t("Checking installed builds…")
+      : checked < listCount ? t("Some managed machines haven’t been checked.")
+      : released ? t("Nothing to copy to other machines.") : t("No eligible changes found.");
   const state = local ? localState(local) : null;
   const badge = hasUpdates
-    ? { text: "Update available", tone: "limited" as const }
-    : localError ? { text: "Check failed", tone: "limited" as const }
-    : state ?? { text: "Checking…", tone: "neutral" as const };
+    ? { text: t("Update available"), tone: "limited" as const }
+    : localError ? { text: t("Check failed"), tone: "limited" as const }
+    : state ?? { text: t("Checking…"), tone: "neutral" as const };
   const plan = planFor(local, reports.values());
   const missing = [...reports.values()].filter(r => !r.available).map(chipNote).filter(Boolean);
   return (
     <section
-      aria-label="App updates"
+      aria-label={t("App updates")}
       className={secondary ? "overflow-hidden rounded-[12px] border border-rule" : "card overflow-hidden"}
     >
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-3 px-4 ${secondary ? "py-3" : "py-3.5 sm:px-5"}`}>
         <IconTile icon={hasUpdates ? "download" : local ? "checkCircle" : "reload"} size={secondary ? "sm" : "md"} tone={secondary ? "quiet" : hasUpdates ? "amber" : local ? "green" : "quiet"} />
         <div className="min-w-0 flex-1 basis-56">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className={secondary ? "text-[13px] leading-5 font-semibold" : "text-[15px] leading-5 font-semibold"}>{secondary ? released ? "Other machines" : "Local builds and other machines" : "App updates"}</h2>
+            <h2 className={secondary ? "text-[13px] leading-5 font-semibold" : "text-[15px] leading-5 font-semibold"}>{secondary ? released ? t("Other machines") : t("Local builds and other machines") : t("App updates")}</h2>
             <Badge tone={secondary ? "neutral" : badge.tone}>{badge.text}</Badge>
           </div>
           <p className="mt-0.5 text-[13px] leading-[18px] text-soft [overflow-wrap:anywhere]">
@@ -323,7 +347,7 @@ export function AppUpdatesCard({ local, localError, reports, listCount, locked, 
           </p>
           {local && [local, ...(local.cli ? [local.cli] : [])].map(part => (
             <p key={part.path} className="mt-1 text-[12px] leading-4 text-soft [overflow-wrap:anywhere]">
-              {part === local ? "App" : "CLI"} · {part.installed ? `${released ? releaseLabel(part.version) : versionLabel(part.version)} · ${build(part.installed)}` : "Not installed"}
+              {part === local ? t("App") : "CLI"} · {part.installed ? `${released ? releaseLabel(part.version) : versionLabel(part.version)} · ${build(part.installed)}` : t("Not installed")}
             </p>
           ))}
           {released && local && <p className="mt-1 text-[12px] leading-4 text-soft">{helperNote(local)}</p>}
@@ -331,7 +355,7 @@ export function AppUpdatesCard({ local, localError, reports, listCount, locked, 
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {onCheck && (
-            <Button size={secondary ? "sm" : "md"} variant={secondary ? "ghost" : undefined} disabled={locked || checking} onClick={onCheck}>{secondary ? "Check again" : "Check for updates"}</Button>
+            <Button size={secondary ? "sm" : "md"} variant={secondary ? "ghost" : undefined} disabled={locked || checking} onClick={onCheck}>{secondary ? t("Check again") : t("Check for updates")}</Button>
           )}
           {(hasUpdates || alwaysUpdate) && (
             <Button main={!secondary} size={secondary ? "sm" : "md"} icon="download" disabled={locked || checking || !plan} onClick={() => onUpdate(plan)}>
@@ -362,12 +386,12 @@ export function UpdatePreview({ plan, local, onCancel, onConfirm }: {
   const older = directions.some(d => d === "Older build" || d === "Downgrade");
   const uncertain = directions.includes("Unknown direction");
   return (
-    <section className="card overflow-hidden" role="region" aria-label="Installation preview">
+    <section className="card overflow-hidden" role="region" aria-label={t("Installation preview")}>
       <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
         <IconTile icon="download" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] leading-5 font-semibold">Review changes</h2>
-          <p className="text-[13px] leading-[18px] text-soft">Nothing changes until you confirm.</p>
+          <h2 className="text-[15px] leading-5 font-semibold">{t("Review changes")}</h2>
+          <p className="text-[13px] leading-[18px] text-soft">{t("Nothing changes until you confirm.")}</p>
         </div>
       </header>
       <ul className="divide-y divide-rule">
@@ -377,7 +401,7 @@ export function UpdatePreview({ plan, local, onCancel, onConfirm }: {
               <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{part.label}</p>
               <p className="shrink-0 text-[12px] leading-4 tabular-nums text-soft">
                 {build(part.installed)} <span aria-hidden>→</span>
-                <span className="sr-only"> to </span>{" "}
+                <span className="sr-only">{t(" to ")}</span>{" "}
                 <span className="font-medium text-ink">{build(part.available)}</span>
               </p>
             </div>
@@ -388,10 +412,10 @@ export function UpdatePreview({ plan, local, onCancel, onConfirm }: {
         {remotes?.targets.map(r => (
           <li key={address(r)} className="px-4 py-3 sm:px-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{name(remotes.action, r)} on {address(r)}</p>
+              <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{heading(remotes.action, r)}</p>
               <p className="shrink-0 text-[12px] leading-4 tabular-nums text-soft">
                 {build(r.installed)} <span aria-hidden>→</span>
-                <span className="sr-only"> to </span>{" "}
+                <span className="sr-only">{t(" to ")}</span>{" "}
                 <span className="font-medium text-ink">{build(target(remotes.action, r))}</span>
               </p>
             </div>
@@ -408,19 +432,19 @@ export function UpdatePreview({ plan, local, onCancel, onConfirm }: {
       <p className="px-4 py-3 text-[13px] leading-[18px] text-soft sm:px-5">{planNote(plan)}</p>
       {(older || uncertain) && (
         <p role="alert" className="px-4 text-[13px] text-limited sm:px-5">
-          {older ? "This would install an older build. Choose a newer source or use a separate rollback."
-            : "Some versions can’t be compared. These replacements may install an older build."}
+          {older ? t("This would install an older build. Choose a newer source or use a separate rollback.")
+            : t("Some versions can’t be compared. These replacements may install an older build.")}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-5">
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{t("Cancel")}</Button>
         <Button
           main={remotes?.action !== "uninstall"}
           variant={remotes?.action === "uninstall" ? "danger" : undefined}
           disabled={older}
           onClick={onConfirm}
         >
-          {uncertain ? "Confirm replacement" : confirmLabel(plan)}
+          {uncertain ? t("Confirm replacement") : confirmLabel(plan)}
         </Button>
       </div>
     </section>
@@ -431,13 +455,16 @@ function BuildChange({ installed, from, to }: { installed: string | null; from: 
   const label = useReleased() ? releaseLabel : versionLabel;
   return (
     <p className="mt-1 text-[13px] leading-[18px] text-soft [overflow-wrap:anywhere]">
-      {installed ? `${direction(from, to)} · ${label(from)} → ` : "Install · "}{label(to)}
+      {installed ? `${directionLabel(direction(from, to))} · ${label(from)} → ` : t("Install · ")}{label(to)}
     </p>
   );
 }
 
-function name(action: Deployment, report: Updated): string {
-  return action === "install" ? report.installed ? "Update" : "Install" : action === "rollback" ? "Roll back" : "Uninstall";
+function heading(action: Deployment, report: Updated): string {
+  const machine = { machine: address(report) };
+  if (action === "rollback") return t("Roll back on {machine}", machine);
+  if (action === "uninstall") return t("Uninstall on {machine}", machine);
+  return report.installed ? t("Update on {machine}", machine) : t("Install on {machine}", machine);
 }
 
 function target(action: Deployment, report: Updated): string | null {

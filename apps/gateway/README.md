@@ -1,5 +1,7 @@
 # nikothine gateway
 
+English · [日本語](README.ja.md)
+
 The nikothine gateway is a private MCP gateway that you host yourself. You connect each service once, such as Notion, Linear or Gmail. Claude, ChatGPT, Grok Build and every coding agent on your machines then reach those services through one URL, each with its own permissions, approvals and activity history. It is free and open source under the [MIT license](LICENSE). There is no hosted gateway service.
 
 This is the operator guide. For everyday use, see the [gateway guide](https://nicolas-webdev.github.io/nikothine/docs/gateway). The wire format is in [CONTRACT.md](CONTRACT.md).
@@ -100,6 +102,8 @@ On Vercel only Production serves. Preview and other deployments refuse every req
 A generated `GATEWAY_SECRET` sits in the same private storage as the data it encrypts, so anyone who can read that storage can read your stored credentials. Set your own `GATEWAY_SECRET` before the first start if you want them apart. Once data exists, the gateway refuses to start if a `GATEWAY_SECRET` you used goes missing, or if you add one later. Changing it makes stored credentials unreadable.
 
 ## Sign in
+
+The dashboard follows your browser language by default. Choose System, English or 日本語 in the **Language** menu on the sign-in screen or in the navigation. The choice is saved in this browser.
 
 - **Password.** The value of `GATEWAY_PASSWORD`.
 - **Known browsers.** After you sign in, the gateway remembers that browser for 180 days, also after you sign out. It can still sign in with the password while strangers have used up the shared limit on wrong guesses. This alone gives no access.

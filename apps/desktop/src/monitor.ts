@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { type assignments, baselineFor, drift, itemName } from "./library";
 import type { SkillChoice } from "./kept";
 import type { Health, Wanted } from "./types";
@@ -14,17 +15,38 @@ export function parseApproval(raw: string | null): Wanted | null {
   return null;
 }
 
-export const FINDINGS = "Check Activity → Problems for skill or instruction problems.";
+export const FINDINGS = t("Check Activity → Problems for skill or instruction problems.");
+
+/** `drift` answers in fixed words that are also compared. Only their display is translated. */
+const DRIFT: Record<string, string> = {
+  Unknown: t("Unknown"),
+  "Protected or unavailable": t("Protected or unavailable"),
+  Missing: t("Missing"),
+  "Update available": t("Update available"),
+  "Local edits": t("Local edits"),
+};
 
 export function report(health: Health, wanted: ReturnType<typeof assignments>) {
-  const details = wanted.flatMap(({ place, digest, ...baselines }, i) => {
+  const details: string[] = [];
+  const keys = [...health.findings];
+  wanted.forEach(({ place, digest, ...baselines }, i) => {
     const state = drift(digest, baselineFor(baselines, health.copies[i]), health.copies[i]);
-    return state === "Current" ? [] : [`${AGENT[place.agent]} · ${itemName(place.item)} · ${state}`];
+    if (state === "Current") return;
+    const agent = AGENT[place.agent];
+    details.push(`${agent} · ${itemName(place.item)} · ${DRIFT[state] ?? state}`);
+    const name = place.item.kind === "instructions" ? "Shared instructions" : place.item.name;
+    keys.push(`${agent} · ${name} · ${state}`);
   });
-  if (health.incomplete) details.push("Some agent files could not be read.");
-  if (health.findings.length) details.push(FINDINGS);
-  // The key keeps its first wording, so renaming the screen raises no new alert.
-  return { details, keys: [...health.findings, ...details.map(d => d === FINDINGS ? "Check Repair for skill or instruction problems." : d)] };
+  if (health.incomplete) {
+    details.push(t("Some agent files could not be read."));
+    keys.push("Some agent files could not be read.");
+  }
+  if (health.findings.length) {
+    details.push(FINDINGS);
+    // Keep the original key when a screen or its translation is renamed.
+    keys.push("Check Repair for skill or instruction problems.");
+  }
+  return { details, keys };
 }
 
 export function needsAlert(previous: string[] | undefined, next: string[]) {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMachine } from "./api";
 import type { Data } from "./app";
+import { backendText, t } from "./i18n";
+import { period } from "./preview";
 import type { AgentId } from "./types";
 import { Button, Icon, type IconName } from "./ui";
 import { AGENT } from "./words";
@@ -30,29 +32,32 @@ export function Copy({ text, children, main = false, size, icon, title }: {
       onClick={() => void navigator.clipboard.writeText(written(text)).then(() => setState("copied"), () => setState("failed"))}
     >
       {state === "copied" && <Icon name="check" className="size-4 drawn" />}
-      {state === "copied" ? "Copied" : state === "failed" ? "Could not copy" : children}
-      <span role="status" className="sr-only">{state === "copied" ? "Copied to the clipboard" : state === "failed" ? "The clipboard refused the text" : ""}</span>
+      {state === "copied" ? t("Copied") : state === "failed" ? t("Could not copy") : children}
+      <span role="status" className="sr-only">{state === "copied" ? t("Copied to the clipboard") : state === "failed" ? t("The clipboard refused the text") : ""}</span>
     </Button>
   );
 }
 
 /** Starts a session with an agent in a terminal. The arrow beside it chooses another agent. */
-export function OpenAgent(props: Pick<Data, "scan"> & { verb: string; text: Text; main?: boolean; say(text: string): void }) {
+export function OpenAgent(props: Pick<Data, "scan"> & { /** The whole button label, so each language orders it. */ label(agent: string): string; text: Text; main?: boolean; say(text: string): void }) {
   const { api, destination } = useMachine();
-  const { scan, verb, text, main = false, say } = props;
+  const { scan, label, text, main = false, say } = props;
   const [wanted, setWanted] = useState(() => localStorage.getItem(CHOSEN));
   const able = scan.agents.filter((a) => a.binary).map((a) => a.id);
   const agent = able.find((id) => id === wanted) ?? able[0];
   if (destination || !agent) return null;
   const open = () =>
     api.openAgent(agent, written(text)).then(
-      () => say(`${AGENT[agent]} is open in a terminal. Read again when it is done.`),
-      (error) => say(`${error}.`),
+      () => say(t("{agent} is open in a terminal. Read again when it is done.", { agent: AGENT[agent] })),
+      (error) => {
+        const why = backendText(String(error)).replace(/。$/, "");
+        say(`${why}${period(why)}`);
+      },
     );
   return (
     <span className="flex">
       <Button main={main} joined={able.length > 1} onClick={() => void open()}>
-        {verb} {AGENT[agent]}
+        {label(AGENT[agent])}
       </Button>
       {able.length > 1 && (
         <span
@@ -62,8 +67,8 @@ export function OpenAgent(props: Pick<Data, "scan"> & { verb: string; text: Text
         >
           <Icon name="next" className="size-3.5 rotate-90" />
           <select
-            aria-label="Agent to open"
-            title="Choose another agent"
+            aria-label={t("Agent to open")}
+            title={t("Choose another agent")}
             value={agent}
             onChange={(e) => {
               localStorage.setItem(CHOSEN, e.target.value);

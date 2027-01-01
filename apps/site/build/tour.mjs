@@ -1,4 +1,4 @@
-import { esc, list } from "./html.mjs";
+import { esc } from "./html.mjs";
 import { icon, more } from "./ui.mjs";
 import { agents } from "./config.mjs";
 
@@ -37,95 +37,54 @@ export function converge() {
   </div>`;
 }
 
-const chapters = [
-  {
-    id: "see", label: "See", title: "Know what each agent loads.",
-    intro: "nikothine reads the same folders your agents read. See which copy of each skill loads, why an agent skips it and how often you use it.",
-    details: [
-      ["Skills", "Trace a skill back to its source and see where each copy lives.", "/docs/skills"],
-      ["MCP servers", "Find every registration by agent and file. Header and environment values stay hidden.", "/docs/mcp-servers"],
-      ["Instructions", "See the rules each agent reads and their estimated size in tokens.", "/docs/guide#review-instructions"],
-    ],
-    shot: "skills", alt: "Skills sorted by use, with a column for each agent",
-    demo: matrix,
-  },
-  {
-    id: "fix", label: "Fix", title: "Preview the repair. Keep the undo.",
-    intro: "Find broken links, instructions loaded twice and copies that drifted apart. Known problems come with a built-in repair.",
-    details: [
-      ["Review", "See why it matters and which lines will change."],
-      ["Apply", "If a file changed since the preview, the repair stops."],
-      ["Undo", "Take it back right away, or later from History."],
-    ],
-    note: "For anything else, ask Claude Code, Codex or Grok Build for a proposal. Nothing changes until you accept it.",
-    link: more("/docs/repair", "How repairs work"),
-    shot: "repair", alt: "A preview of the changes to an outdated copy of an instructions file",
-    demo: repair,
-  },
-  {
-    id: "add", label: "Add once", title: "Find it once.<br>Add it everywhere.",
-    intro: "Search skills.sh or the official MCP registry, or paste a repository, a link or MCP JSON. Pick the agents that should get it and confirm a single change.",
-    details: [
-      ["Look before you install", "Review every file in a skill at one GitHub commit, with checks for known risky patterns."],
-      ["Fill the gaps", "Give an MCP server you already use to the agents that lack it."],
-      ["One undo", "Remove the skill from all of them again."],
-    ],
-    link: more("/docs/skills#find-and-install-a-skill", "Adding skills"),
-    shot: "discover", alt: "Discover search for skills and MCP servers",
-    demo: install,
-  },
-  {
-    id: "profiles", label: "Profiles", title: "Switch a whole setup for the task at hand.",
-    intro: "Save the skills you use for frontend work, writing or a release as a profile. Turn them on together, or keep only those and turn the rest off.",
-    details: [
-      ["Skill profiles", "Compare two profiles, or export them to one file to share."],
-      ["Server sets", `Choose which MCP servers are on for ${list(agents.mcpSwitching)}.`],
-      ["Snapshots", "Record your current switches and restore them later, here or on another machine."],
-    ],
-    link: more("/docs/profiles", "Profiles and snapshots"),
-    shot: "profiles", alt: "Saved profiles with the skills loaded per agent",
-    demo: profiles,
-  },
+// The words are in locales/. This is what every language shares.
+const layout = [
+  { id: "see", shot: "skills", demo: matrix, links: ["/docs/skills", "/docs/mcp-servers", "/docs/guide#review-instructions"] },
+  { id: "fix", shot: "repair", demo: repair, more: "/docs/repair" },
+  { id: "add", shot: "discover", demo: install, more: "/docs/skills#find-and-install-a-skill" },
+  { id: "profiles", shot: "profiles", demo: profiles, more: "/docs/profiles" },
 ];
 
-export function tour(shot) {
+export function tour(ctx, shot) {
+  const { t, href } = ctx;
+  const chapters = layout.map((c) => ({ ...c, ...t.tour[c.id] }));
   const stories = chapters.map((c, i) => `
   <section class="chapter" id="${c.id}" aria-labelledby="${c.id}-h">
     <div class="feature-copy">
       <p class="eyebrow"><span>0${i + 1}</span>${c.label}</p>
       <h2 id="${c.id}-h">${c.title}</h2>
       <p>${c.intro}</p>
-      <dl class="defs">${c.details.map(([name, body, link]) => `<div><dt>${link ? more(link, name) : name}</dt><dd>${body}</dd></div>`).join("")}</dl>
+      <dl class="defs">${c.details.map(([name, body], n) => `<div><dt>${c.links?.[n] ? more(href(c.links[n]), name) : name}</dt><dd>${body}</dd></div>`).join("")}</dl>
       ${c.note ? `<p class="aside">${c.note}</p>` : ""}
-      ${c.link ?? ""}
+      ${c.more ? more(href(c.more), c.link) : ""}
     </div>
     <div class="scene">
       ${shot(c.shot, c.alt, "(max-width: 960px) 94vw, 700px")}
-      <div class="example" aria-hidden="true">${c.demo()}</div>
+      <div class="example" aria-hidden="true">${c.demo(t.tour.demo)}</div>
     </div>
   </section>`);
   return `<div class="tour wrap">
     <div class="chapters">${stories.join("")}</div>
     <div class="showcase">
       <div class="screens"></div>
-      <nav aria-label="Feature tour">${chapters.map((c) => `<a href="#${c.id}">${c.label}</a>`).join("")}</nav>
+      <nav aria-label="${t.tour.label}">${chapters.map((c) => `<a href="#${c.id}">${c.label}</a>`).join("")}</nav>
     </div>
   </div>`;
 }
 
 // Decorative, enlarged examples. The actual app images and explanations stand alone.
-function matrix() {
+function matrix(d) {
   const rows = ["code-review", "test-first", "debugging"];
   const columns = agents.managed.slice(0, 3);
-  return `<div class="matrix"><span>Skill</span>${columns.map((a) => `<span>${esc(a.name)}</span>`).join("")}
+  return `<div class="matrix"><span>${d.skill}</span>${columns.map((a) => `<span>${esc(a.name)}</span>`).join("")}
     ${rows.map((name) => `<b>${name}</b>${'<i class="on"></i>'.repeat(columns.length)}`).join("")}</div>`;
 }
 
-function repair() {
+function repair(d) {
   return `<div class="repair">
     <b>~/.fx/AGENTS.md</b>
-    <div class="diff"><del><span>− </span>Run the full test suite before every commit.</del><ins>+ Run the tests for the code you touched.</ins></div>
-    <div class="receipt"><span>Preview repair</span><span>${icon("check")}Repair applied</span><span>${icon("undo")}Original restored</span></div>
+    <div class="diff"><del><span>− </span>${d.removed}</del><ins>+ ${d.added}</ins></div>
+    <div class="receipt"><span>${d.preview}</span><span>${icon("check")}${d.applied}</span><span>${icon("undo")}${d.restored}</span></div>
   </div>`;
 }
 
@@ -135,7 +94,7 @@ function install() {
     <div>${agents.managed.slice(0,3).map((a) => `<span>${esc(a.name)}${icon("check")}</span>`).join("")}</div></div>`;
 }
 
-function profiles() {
-  return `<div class="switches"><div><b>Frontend</b><b>Writing</b></div>
+function profiles(d) {
+  return `<div class="switches"><div><b>${d.setups[0]}</b><b>${d.setups[1]}</b></div>
     <span>frontend-design<i></i></span><span>docs-writing<i></i></span><span>web-research<i></i></span></div>`;
 }

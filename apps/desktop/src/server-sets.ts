@@ -2,6 +2,7 @@ import { readOnly } from "./mcp-list";
 import { address } from "./machines";
 import type { Destination, Listing, Scan, ServerAction } from "./types";
 import { AGENT, order } from "./words";
+import { t } from "./i18n";
 
 export const setStorageKey = (home: string, destination: Destination | null) =>
   JSON.stringify(["server-sets-v1", destination && address(destination), home]);
@@ -23,13 +24,13 @@ export function serverSlots(scan: Scan): Slot[] {
       const { agent, name, on, path } = place;
       const existing = slots.get(key);
       if (existing) {
-        existing.reason = "Multiple entries. Check the sources in MCP servers.";
+        existing.reason = t("Multiple entries. Check the sources in MCP servers.");
         existing.on = null;
         existing.target = "";
         continue;
       }
       const reason = !place.editable || on === null ? readOnly(place)
-        : !server.identity_hash ? "Update nikothine on this machine to use server sets." : null;
+        : !server.identity_hash ? t("Update nikothine on this machine to use server sets.") : null;
       slots.set(key, { agent, name, on, path, reason, identity: server.identity_hash, target: server.target });
     }
   }
@@ -56,10 +57,10 @@ export function planSwitches(slots: Slot[], choices: Choice[]) {
   for (const choice of choices) {
     const key = registrationKey(choice);
     const slot = rows.get(key);
-    const reason = !slot ? "Not set up in this agent" : slot.reason ??
-      (slot.identity !== choice.identity ? "The server changed. Choose it again to use the new setup." : null);
+    const reason = !slot ? t("Not set up in this agent") : slot.reason ??
+      (slot.identity !== choice.identity ? t("The server changed. Choose it again to use the new setup.") : null);
     if (!slot || reason) {
-      unavailable.push({ ...choice, reason: reason ?? "Not set up in this agent" });
+      unavailable.push({ ...choice, reason: reason ?? t("Not set up in this agent") });
       continue;
     }
     selected.set(key, choice.on ? "on" : "off");
@@ -115,7 +116,7 @@ const label = (name: string) => name.trim() === name && name.length <= 100 &&
 /** Why a new set cannot have this name. Sets saved before this check stay readable. */
 export function setNameProblem(name: string): string | null {
   if (label(name)) return null;
-  return name.length > 100 ? "Use at most 100 characters." : "Leave out \\ / : = ? @ and control characters, so that the set can be shared.";
+  return name.length > 100 ? t("Use at most 100 characters.") : t("Leave out \\ / : = ? @ and control characters, so that the set can be shared.");
 }
 
 // Parse a narrow, portable representation. Imported metadata cannot supply
@@ -149,6 +150,6 @@ export function setChanges(previous: ServerSet | undefined, next: ServerSet) {
 export function attachServerSets(base: string, sets: ServerSet[]) {
   if (!sets.length) return base;
   const safe = portableSets(JSON.stringify(sets));
-  if (!base.endsWith("\n}\n") || !safe) throw new Error("Use simple names for the server sets and keep their combined size below 1 MB.");
+  if (!base.endsWith("\n}\n") || !safe) throw new Error(t("Use simple names for the server sets and keep their combined size below 1 MB."));
   return base.slice(0, -3) + ',\n  "server_sets": ' + JSON.stringify(safe) + "\n}\n";
 }

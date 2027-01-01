@@ -1,5 +1,5 @@
 import path from "node:path";
-import { site, upstream, deployUrl, docSlugs, contributorSlugs } from "./config.mjs";
+import { site, upstream, deployUrl, docSlugs, contributorSlugs, languages } from "./config.mjs";
 
 const upstreamRepo = `https://github.com/${upstream.repo}`;
 const upstreamDeploy = deployUrl(upstream.repo);
@@ -7,6 +7,17 @@ const under = (href, root) => href === root || (href.startsWith(root) && /^[/?#]
 
 const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 const rendered = new Set([...docSlugs, ...contributorSlugs]);
+
+/** The page on the site that renders a markdown file, if one does. */
+function routeFor(repoPath) {
+  for (const { prefix, docsDir, changelogFile } of Object.values(languages)) {
+    if (repoPath === changelogFile) return `${prefix}/changelog`;
+    if (repoPath === docsDir || repoPath.toLowerCase() === `${docsDir}/readme.md`) return `${prefix}/docs`;
+    const slug = repoPath.startsWith(`${docsDir}/`) && /^([^/]+)\.md$/i.exec(repoPath.slice(docsDir.length + 1))?.[1];
+    if (slug && rendered.has(slug)) return `${prefix}/docs/${slug}`;
+  }
+  return null;
+}
 
 /** Splits `a/b.md?x=1#c` into path, query and hash. */
 function split(href) {
@@ -85,10 +96,8 @@ export function rewriteLink(href, from, { image, isDir } = {}) {
   const { file, query, hash } = split(href);
   const tail = query + hash;
 
-  const doc = /^docs\/([^/]+)\.md$/i.exec(repoPath);
-  if (doc && rendered.has(doc[1])) return `/docs/${doc[1]}${tail}`;
-  if (repoPath === "docs" || /^docs\/readme\.md$/i.test(repoPath)) return `/docs${tail}`;
-  if (repoPath === "CHANGELOG.md") return `/changelog${tail}`;
+  const route = routeFor(repoPath);
+  if (route) return `${route}${tail}`;
   if (repoPath === "scripts/install.sh") return githubUrl(repoPath);
   if (image && isRepoImage(repoPath)) {
     const out = image(repoPath);

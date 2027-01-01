@@ -1,11 +1,14 @@
 import { filterProfiles, matchesCurrent } from "./profile-draft";
 import type { Profile } from "./types";
 import { order } from "./words";
+import { t } from "./i18n";
 
 export const STATUS = {
-  all: "All profiles", complete: "All skills here", missing: "Missing skills", current: "Matches current", empty: "Empty",
+  all: t("All profiles"), complete: t("All skills here"), missing: t("Missing skills"), current: t("Matches current"), empty: t("Empty"),
 };
-export const SORT = { name: "Name A–Z", reverse: "Name Z–A", most: "Most skills", least: "Fewest skills", missing: "Most missing" };
+export const SORT = {
+  name: t("Name A–Z"), reverse: t("Name Z–A"), most: t("Most skills"), least: t("Fewest skills"), missing: t("Most missing"),
+};
 
 export function browseProfiles(profiles: Profile[], known: Set<string>, loaded: Set<string>, query: URLSearchParams) {
   const status = query.get("status") ?? "";

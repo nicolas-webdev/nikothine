@@ -1,6 +1,7 @@
 import { type Candidate, understand } from "./discover";
 import type { AgentId, Server, ServerPlace } from "./types";
 import { AGENT, list, order } from "./words";
+import { t } from "./i18n";
 
 export type PlaceState = "on" | "off" | "unknown" | "unlisted";
 
@@ -23,11 +24,11 @@ export function statesOf(server: Server, agents: AgentId[]): States {
 export function stateText({ on, off, unknown }: States): string {
   const names = (ids: AgentId[]) => list(ids.map((id) => AGENT[id]));
   const parts = [
-    on.length ? `On in ${names(on)}` : "",
-    off.length ? `${on.length ? "off" : "Off"} in ${names(off)}` : "",
-    unknown.length ? `${on.length || off.length ? "unknown" : "Unknown"} in ${names(unknown)}` : "",
+    on.length ? t("On in {agents}", { agents: names(on) }) : "",
+    off.length ? (on.length ? t("off in {agents}", { agents: names(off) }) : t("Off in {agents}", { agents: names(off) })) : "",
+    unknown.length ? (on.length || off.length ? t("unknown in {agents}", { agents: names(unknown) }) : t("Unknown in {agents}", { agents: names(unknown) })) : "",
   ].filter(Boolean);
-  return parts.join(" · ") || "In no agent";
+  return parts.join(" · ") || t("In no agent");
 }
 
 export const SHOWS = ["all", "off", "key"] as const;
@@ -61,8 +62,8 @@ export function candidateOf(server: Server): Candidate | null {
 
 /** Why a switch is not offered, in words that say where to change it instead. */
 export function readOnly(place: ServerPlace): string {
-  if (place.on === null) return "Its settings do not say whether it is on.";
-  if (place.from.kind === "plugin") return `Comes with the plugin ${place.from.name}. Turn the plugin on or off in ${AGENT[place.agent]}.`;
-  if (place.from.kind === "other_app") return "Set in the settings of another app. Change it there.";
-  return `nikothine cannot switch this entry. Change it in ${AGENT[place.agent]}.`;
+  if (place.on === null) return t("Its settings do not say whether it is on.");
+  if (place.from.kind === "plugin") return t("Comes with the plugin {name}. Turn the plugin on or off in {agent}.", { name: place.from.name, agent: AGENT[place.agent] });
+  if (place.from.kind === "other_app") return t("Set in the settings of another app. Change it there.");
+  return t("nikothine cannot switch this entry. Change it in {agent}.", { agent: AGENT[place.agent] });
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { desktop, useMachine } from "../api";
 import type { Changes, Data } from "../app";
+import { backendText, rich, t } from "../i18n";
 import { type Audit, useAudit } from "../audit";
 import { ChangeDialog, type Wish, receivers } from "../change";
 import { Copy } from "../open-agent";
@@ -35,14 +36,14 @@ export function SkillPage(props: Data & { name: string }) {
         </header>
         <EmptyState
           art="door"
-          title="This skill is gone"
+          title={t("This skill is gone")}
           actions={
             <Button main icon="skills" onClick={() => (location.hash = link(["skills"]))}>
-              Show all skills
+              {t("Show all skills")}
             </Button>
           }
         >
-          No agent on this machine has a skill named {name} any more.
+          {t("No agent on this machine has a skill named {name} any more.", { name })}
         </EmptyState>
       </div>
     );
@@ -56,23 +57,23 @@ export function SkillPage(props: Data & { name: string }) {
   const givable = hasSource(skill);
   return (
     <div className={COLUMN}>
-      <nav aria-label="Breadcrumb" className="mb-2.5">
+      <nav aria-label={t("Breadcrumb")} className="mb-2.5">
         <a
           href={link(["skills"])}
           className="group -ml-0.5 inline-flex items-center gap-1 rounded-[6px] py-0.5 text-[12px] leading-4 text-soft transition-colors duration-100 hover:text-ink"
         >
           <Icon name="back" className="size-3.5 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" />
-          Skills
+          {t("Skills")}
         </a>
       </nav>
       <header className="mb-1 flex items-start gap-5">
         <SkillTile name={skill.name} size="xl" />
         <div className="min-w-0 flex-1">
         <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.024em] [overflow-wrap:anywhere]">{skill.name}</h1>
-        <p className="mt-1 max-w-[68ch] cursor-text text-[14px] leading-[21px] text-soft select-text">{description ?? (copies.length ? "No description" : "This is only a link to a folder that is gone. There is no skill to read or give.")}</p>
+        <p className="mt-1 max-w-[68ch] cursor-text text-[14px] leading-[21px] text-soft select-text">{description ?? (copies.length ? t("No description") : t("This is only a link to a folder that is gone. There is no skill to read or give."))}</p>
         {sources.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="text-[12px] leading-4 text-soft">Came from</span>
+            <span className="text-[12px] leading-4 text-soft">{t("Came from")}</span>
             {sources.map((source) => (
               <span
                 key={source}
@@ -86,7 +87,7 @@ export function SkillPage(props: Data & { name: string }) {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {open.length > 0 && copies.length > 0 && givable && (
             <Button main icon="plus" disabled={changes.busy} onClick={() => setWish({ do: "add" })}>
-              {open.length > 1 ? "Give to more agents…" : `Give to ${AGENT[open[0]!]}…`}
+              {open.length > 1 ? t("Give to more agents…") : t("Give to {agent}…", { agent: AGENT[open[0]!] })}
             </Button>
           )}
           {copies.length > 0 && <Share name={skill.name} copies={copies} />}
@@ -97,11 +98,11 @@ export function SkillPage(props: Data & { name: string }) {
       <Heading
         aside={
           loading === 0
-            ? `None of ${plural(skill.cells.length, "agent")} load it`
-            : `Loaded in ${loading} of ${plural(skill.cells.length, "agent")}`
+            ? t("None of {agents} load it", { agents: plural(skill.cells.length, "agent") })
+            : t("Loaded in {loading} of {agents}", { loading: number(loading), agents: plural(skill.cells.length, "agent") })
         }
       >
-        In each agent
+        {t("In each agent")}
       </Heading>
       <div className="card">
         {skill.cells.map((cell) => (
@@ -121,18 +122,18 @@ export function SkillPage(props: Data & { name: string }) {
         skill={skill}
         copies={copies}
         home={home}
-        text={(copy) => (hashes.length > 1 ? `Version ${version(copy)}` : copies.length > 1 ? "Same copy" : "Only copy")}
+        text={(copy) => (hashes.length > 1 ? t("Version {version}", { version: version(copy) }) : copies.length > 1 ? t("Same copy") : t("Only copy"))}
         want={setWish}
       />
 
-      <Safety audit={audit} retry={retryAudit} copies={copies} home={home} text={(copy) => (hashes.length > 1 ? `Version ${version(copy)}` : null)} />
+      <Safety audit={audit} retry={retryAudit} copies={copies} home={home} text={(copy) => (hashes.length > 1 ? t("Version {version}", { version: version(copy) }) : null)} />
 
       {hashes.length > 1 && (
         <Differences
           key={hashes.join()}
           versions={hashes.map((hash) => {
             const copy = copies.find((c) => c.hash === hash)!;
-            return { id: copy.id, name: `Version ${version(copy)}` };
+            return { id: copy.id, name: t("Version {version}", { version: version(copy) }) };
           })}
           copies={copies.length}
         />
@@ -164,13 +165,13 @@ function Places(props: {
   const mine = new Set([...places.values()].filter((e) => yours(props.copies.find((c) => c.id === e.copy), e)).map((e) => e.copy));
   return (
     <>
-      <Heading aside={plural(places.size, "place")}>Where it is</Heading>
+      <Heading aside={plural(places.size, "place")}>{t("Where it is")}</Heading>
       <div className="card overflow-hidden">
         <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.72fr)_17.5rem] gap-x-4 px-4 py-2 text-[12px] leading-4 text-soft @min-[880px]:grid">
-          <span>Folder</span>
-          <span>Came from</span>
-          <span>Loaded by</span>
-          <span className="sr-only">Change</span>
+          <span>{t("Folder")}</span>
+          <span>{t("Came from")}</span>
+          <span>{t("Loaded by")}</span>
+          <span className="sr-only">{t("Change")}</span>
         </div>
         <ul>
           {[...places.values()].map((entry) => {
@@ -181,7 +182,7 @@ function Places(props: {
                 key={entry.path}
                 className="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 border-b border-rule px-4 py-3.5 last:border-b-0 @min-[880px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.72fr)_17.5rem] @min-[880px]:gap-x-4 @min-[880px]:gap-y-0 @min-[880px]:py-3"
               >
-                <PlaceLabel>Folder</PlaceLabel>
+                <PlaceLabel>{t("Folder")}</PlaceLabel>
                 <div className="min-w-0 @min-[880px]:col-start-1 @min-[880px]:row-start-1">
                   <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
                     <span className="min-w-0 font-medium">
@@ -191,17 +192,17 @@ function Places(props: {
                   </div>
                   {copy && copy.id !== entry.path && (
                     <span className="mt-0.5 block text-[12px] leading-4 text-soft">
-                      Link to <Path>{short(copy.id, home)}</Path>
+                      {rich("Link to {path}", { path: <Path>{short(copy.id, home)}</Path> })}
                     </span>
                   )}
                 </div>
 
-                <PlaceLabel>Came from</PlaceLabel>
+                <PlaceLabel>{t("Came from")}</PlaceLabel>
                 <div className="min-w-0 @min-[880px]:col-start-2 @min-[880px]:row-start-1">
-                  {copy ? <From copy={copy} /> : <span className="text-soft">Broken link</span>}
+                  {copy ? <From copy={copy} /> : <span className="text-soft">{t("Broken link")}</span>}
                 </div>
 
-                <PlaceLabel>Loaded by</PlaceLabel>
+                <PlaceLabel>{t("Loaded by")}</PlaceLabel>
                 <div className="min-w-0 @min-[880px]:col-start-3 @min-[880px]:row-start-1">
                   {by.length ? (
                     <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -213,7 +214,7 @@ function Places(props: {
                       ))}
                     </span>
                   ) : (
-                    <span className="text-soft">No agent</span>
+                    <span className="text-soft">{t("No agent")}</span>
                   )}
                 </div>
 
@@ -221,8 +222,8 @@ function Places(props: {
                   {!destination && desktop && (
                     <button
                       type="button"
-                      aria-label={`Show ${short(entry.path, home)} in Finder`}
-                      title="Show in Finder"
+                      aria-label={t("Show {path} in Finder", { path: short(entry.path, home) })}
+                      title={t("Show in Finder")}
                       onClick={() => void api.show(entry.path).then(() => setFailed(null), (e) => setFailed(plain(e)))}
                       className="grid size-7 shrink-0 place-items-center rounded-[6px] text-soft transition-colors hover:bg-hover hover:text-ink"
                     >
@@ -231,18 +232,18 @@ function Places(props: {
                   )}
                   {copy && others && isSource(entry) && (
                     <TextButton onClick={() => want({ do: "add", from: entry })}>
-                      {entry.locked ? "Copy…" : "Copy or move…"}
+                      {entry.locked ? t("Copy…") : t("Copy or move…")}
                     </TextButton>
                   )}
                   {mine.size > 1 && mine.has(entry.copy) && (
-                    <TextButton onClick={() => want({ do: "sync", from: entry })}>Use everywhere…</TextButton>
+                    <TextButton onClick={() => want({ do: "sync", from: entry })}>{t("Use everywhere…")}</TextButton>
                   )}
                   {entry.locked ? (
                     <span className="max-w-[11.5rem] text-right text-[12px] leading-4 text-soft">
-                      <Message>{entry.locked}</Message>
+                      <Message>{backendText(entry.locked)}</Message>
                     </span>
                   ) : (
-                    <TextButton onClick={() => want({ do: "delete", from: entry })}>Delete…</TextButton>
+                    <TextButton onClick={() => want({ do: "delete", from: entry })}>{t("Delete…")}</TextButton>
                   )}
                 </div>
               </li>
@@ -250,7 +251,7 @@ function Places(props: {
           })}
         </ul>
       </div>
-      {failed && <p role="alert" className="mt-2 text-[12px] leading-4 text-blocked">Finder could not show it: {failed}.</p>}
+      {failed && <p role="alert" className="mt-2 text-[12px] leading-4 text-blocked">{t("Finder could not show it: {error}.", { error: backendText(failed) })}</p>}
     </>
   );
 }
@@ -302,7 +303,7 @@ function Verdict(props: {
   const loaded = entries.some(isLoaded);
   const why = cell.switch.state === "none" && loaded ? cell.switch.why : null;
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3.5 @min-[680px]:grid-cols-[136px_88px_52px_minmax(0,1fr)_auto] @min-[680px]:items-start @min-[680px]:gap-y-0">
+    <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3.5 @min-[680px]:grid-cols-[136px_6.5rem_52px_minmax(0,1fr)_auto] @min-[680px]:items-start @min-[680px]:gap-y-0">
       <h3 className="flex min-h-5 min-w-0 items-center gap-2 font-medium @min-[680px]:col-start-1 @min-[680px]:row-start-1">
         <AgentTile id={cell.agent} size="sm" className="-my-1" />
         <span className="truncate">{AGENT[cell.agent]}</span>
@@ -319,13 +320,13 @@ function Verdict(props: {
         {switched ? (
           <Toggle
             on={on}
-            label={`${name} in ${AGENT[cell.agent]}`}
+            label={t("{skill} in {agent}", { skill: name, agent: AGENT[cell.agent] })}
             disabled={changes.busy}
             onChange={(on) => changes.make({ do: "switch", skill: name, agent: cell.agent, on }, null)}
           />
         ) : entries.length === 0 && props.add ? (
           <TextButton onClick={props.add} className="-my-1">
-            Add…
+            {t("Add…")}
           </TextButton>
         ) : null}
       </span>
@@ -352,7 +353,7 @@ function Verdict(props: {
               </div>
             </details>
           )}
-          {why && <p className="mt-1 text-[13px] leading-[18px] text-soft">{why}</p>}
+          {why && <p className="mt-1 text-[13px] leading-[18px] text-soft">{backendText(why)}</p>}
         </div>
       )}
     </section>
@@ -364,7 +365,7 @@ function EntryLines({ entry, home }: { entry: Entry; home: string }) {
     <div className="mb-1 text-[13px] leading-5 last:mb-0">
       <p className={`[overflow-wrap:anywhere] ${isLoaded(entry) ? "" : "text-soft"}`}>
         <Path>{short(entry.path, home)}</Path>
-        {entry.load.state === "off" && <span className="text-soft">: {offReason(entry.load.reason, home)}</span>}
+        {entry.load.state === "off" && <span className="text-soft">{t(": {reason}", { reason: offReason(entry.load.reason, home) })}</span>}
       </p>
       {entry.findings.map((finding, i) => (
         <p
@@ -375,8 +376,8 @@ function EntryLines({ entry, home }: { entry: Entry; home: string }) {
         >
           <Mark state={finding.effect === "blocks" ? "red" : "amber"} className="mt-1 size-2.5" />
           <span className="min-w-0">
-            <Message>{finding.message}</Message>
-            {finding.line !== null && <span className="text-soft"> (line {finding.line})</span>}
+            <Message>{backendText(finding.message)}</Message>
+            {finding.line !== null && <span className="text-soft">{t(" (line {line})", { line: String(finding.line) })}</span>}
           </span>
         </p>
       ))}
@@ -391,11 +392,13 @@ function UsesIn(props: { usage: Usage | null; name: string; cell: Cell; classNam
   const count = label === "unknown" ? undefined : usage.agents.find((a) => a.agent === cell.agent)?.skills[name];
   let text = "";
   if (!count) {
-    text = cell.entries.length === 0 ? "" : label === "unknown" ? "uses unknown" : "0 uses";
+    text = cell.entries.length === 0 ? "" : label === "unknown" ? t("uses unknown") : t("0 uses");
   } else {
     const total = count.uses + count.typed;
-    const when = count.last_used ? `, last ${day(count.last_used)}` : "";
-    text = `${label === "inferred" ? "~" : ""}${number(total)} ${total === 1 ? "use" : "uses"}${when}`;
+    const values = { count: `${label === "inferred" ? "~" : ""}${number(total)}`, date: count.last_used ? day(count.last_used) : "" };
+    text = count.last_used
+      ? t(total === 1 ? "{count} use, last {date}" : "{count} uses, last {date}", values)
+      : t(total === 1 ? "{count} use" : "{count} uses", values);
   }
   if (!text) return null;
   return (
@@ -439,28 +442,28 @@ function Differences({ versions, copies }: { versions: Version[]; copies: number
 
   return (
     <>
-      <Heading aside={`Across ${plural(copies, "copy", "copies")}`}>Differences</Heading>
+      <Heading aside={t("Across {copies}", { copies: plural(copies, "copy", "copies") })}>{t("Differences")}</Heading>
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3">
-          <Choice label="First version" value={first} versions={versions} onChange={setFirst} />
-          <span className="text-[12px] leading-4 text-soft">against</span>
-          <Choice label="Second version" value={second} versions={versions} onChange={setSecond} />
+          <Choice label={t("First version")} value={first} versions={versions} onChange={setFirst} />
+          <span className="text-[12px] leading-4 text-soft">{t("against")}</span>
+          <Choice label={t("Second version")} value={second} versions={versions} onChange={setSecond} />
           <span className="ml-auto flex items-center gap-1.5 text-[12px] leading-4 text-soft tabular-nums" role="status">
             {found === null && (
               <>
                 <Icon name="reload" className="size-3.5 spin-slow" />
-                Comparing…
+                {t("Comparing…")}
               </>
             )}
-            {found && "error" in found && "Could not compare"}
-            {hunks && changed === 0 && "Same copies"}
+            {found && "error" in found && t("Could not compare")}
+            {hunks && changed === 0 && t("Same copies")}
             {hunks && changed > 0 && (
               <>
                 <span className="font-medium text-ink">
-                  {number(changed)} {changed === 1 ? "line differs" : "lines differ"}
+                  {t(changed === 1 ? "{count} line differs" : "{count} lines differ", { count: number(changed) })}
                 </span>
                 <span>
-                  · {number(removed)} removed, {number(added)} added
+                  {t("· {removed} removed, {added} added", { removed: number(removed), added: number(added) })}
                 </span>
               </>
             )}
@@ -477,14 +480,14 @@ function Differences({ versions, copies }: { versions: Version[]; copies: number
           <div role="alert" className="flex items-start gap-2.5 bg-blocked/5 px-4 py-3 text-blocked">
             <Icon name="warning" className="mt-0.5 size-4 shrink-0" />
             <p className="min-w-0 text-[13px] leading-5 [overflow-wrap:anywhere]">
-              The copies could not be compared. <Message>{found.error}</Message>.
+              {rich("The copies could not be compared. {error}.", { error: <Message>{backendText(found.error)}</Message> })}
             </p>
           </div>
         )}
         {hunks && changed === 0 && (
           <div className="flex items-center gap-2.5 px-4 py-4 text-[13px] leading-5 text-soft">
             <Icon name="checkCircle" className="size-4 shrink-0 text-loaded" />
-            These copies are the same.
+            {t("These copies are the same.")}
           </div>
         )}
         {hunks && changed > 0 && hunks.map((hunk, index) => <HunkView key={hunk.line} hunk={hunk} start={ranges[index]!} />)}
@@ -502,7 +505,9 @@ function HunkView({ hunk, start }: { hunk: Hunk; start: { old: number; next: num
     next: line.side === "first" ? null : newNo++,
   }));
   const oldCount = rows.filter((row) => row.old !== null).length;
-  const title = oldCount > 1 ? `Lines ${start.old}–${start.old + oldCount - 1}` : `Line ${start.old}`;
+  const title = oldCount > 1
+    ? t("Lines {start}–{end}", { start: String(start.old), end: String(start.old + oldCount - 1) })
+    : t("Line {start}", { start: String(start.old) });
   return (
     <div>
       <div className="flex items-center justify-between gap-3 bg-side px-4 py-1.5 text-[12px] leading-4 text-soft">
@@ -562,19 +567,19 @@ function Share({ name, copies }: { name: string; copies: SkillCopy[] }) {
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Button icon="share" onClick={() => (location.hash = link(["profiles", "new"], { skills: name }))}>
-          Share in a profile…
+          {t("Share in a profile…")}
         </Button>
-        <span className="text-[12px] leading-4 text-soft">No repository is on record, so others get it from a file you export.</span>
+        <span className="text-[12px] leading-4 text-soft">{t("No repository is on record, so others get it from a file you export.")}</span>
       </span>
     );
   }
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Copy text={way.command}>Copy install command</Copy>
-      {way.page && <Copy text={way.page}>Copy skills.sh link</Copy>}
+      <Copy text={way.command}>{t("Copy install command")}</Copy>
+      {way.page && <Copy text={way.page}>{t("Copy skills.sh link")}</Copy>}
       {!destination && way.page && (
         <Button variant="ghost" icon="globe" onClick={() => void api.openGitHub(way.repo)}>
-          Open on GitHub
+          {t("Open on GitHub")}
         </Button>
       )}
     </span>
@@ -589,22 +594,22 @@ function Safety(props: { audit: Audit; retry(): void; copies: SkillCopy[]; home:
   const flagged = found ? checked.filter((c) => (found.get(c.id) ?? []).length > 0) : [];
   return (
     <>
-      <Heading aside={found && checked.length > 0 ? (flagged.length ? `${plural(flagged.length, "copy", "copies")} with warnings` : `${plural(checked.length, "copy", "copies")} read`) : undefined}>
-        Safety check
+      <Heading aside={found && checked.length > 0 ? (flagged.length ? t("{copies} with warnings", { copies: plural(flagged.length, "copy", "copies") }) : t("{copies} read", { copies: plural(checked.length, "copy", "copies") })) : undefined}>
+        {t("Safety check")}
       </Heading>
       {copies.length === 0 ? (
-        <p className="text-[13px] leading-5 text-soft">There is nothing to check, because this link leads to no skill folder.</p>
+        <p className="text-[13px] leading-5 text-soft">{t("There is nothing to check, because this link leads to no skill folder.")}</p>
       ) : checked.length === 0 ? (
-        <p className="text-[13px] leading-5 text-soft">Skills that come with an agent are not checked.</p>
+        <p className="text-[13px] leading-5 text-soft">{t("Skills that come with an agent are not checked.")}</p>
       ) : audit.state === "failed" ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-[13px] leading-5 text-blocked">
-          <span className="min-w-0 flex-1">The check could not run: {audit.error}.</span>
-          <Button size="sm" icon="reload" onClick={props.retry}>Try again</Button>
+          <span className="min-w-0 flex-1">{t("The check could not run: {error}.", { error: backendText(audit.error) })}</span>
+          <Button size="sm" icon="reload" onClick={props.retry}>{t("Try again")}</Button>
         </div>
       ) : !found ? (
         <p role="status" className="flex items-center gap-2 text-[12px] text-soft">
           <Icon name="reload" className="size-3.5 spin-slow" />
-          Looking for risky text…
+          {t("Looking for risky text…")}
         </p>
       ) : flagged.length === 0 ? (
         <Warnings warnings={[]} />

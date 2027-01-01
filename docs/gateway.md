@@ -35,6 +35,8 @@ Pick your team, accept the private Blob store and enter your password. There is 
 
 Open the address of your gateway and sign in with that password. Connectors, permissions and approvals are all managed in this dashboard.
 
+The gateway follows the browser language by default. Choose System, English or 日本語 under **Language** on the sign-in screen or in the dashboard. The choice is saved in this browser.
+
 ![The gateway dashboard](../assets/screenshots/dashboard.png)
 
 The dashboard suggests adding a passkey after you sign in. Under **Account** you can add more and sign out everywhere. A passkey, or a browser you have signed in from before, still works when too many wrong passwords have locked sign-in. On your own server, `docker compose exec gateway node server.mjs unlock` lifts that lock. If you forget the password, set a new `GATEWAY_PASSWORD` and restart or redeploy. With Docker, run `docker compose up -d` again. See [recovery](../apps/gateway/README.md#recovery).

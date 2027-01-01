@@ -44,11 +44,17 @@ nav { position: sticky; top: 0; height: 100dvh; padding: 18px 10px; display: fle
 .links a { color: inherit; text-decoration: none; padding: 6px 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; white-space: nowrap; }
 .links a:hover { background: var(--hover); }
 .links a[aria-current="page"] { background: var(--raised); box-shadow: var(--lifted-shadow); font-weight: 550; }
-.foot { display: flex; gap: 4px; }
+.foot { display: flex; flex-wrap: wrap; gap: 4px; }
+.foot .language-picker { flex: 1 0 100%; }
+.foot select { color: var(--soft); background: none; border-color: transparent; padding: 0 6px; }
+.foot select:hover { background: var(--hover); color: var(--ink); }
+.login .language-picker { display: flex; justify-content: center; }
+.login .language-picker select { font-size: 13px; color: var(--soft); }
 .count { background: var(--action); color: #fff; border-radius: 99px; font-size: 11.5px; line-height: 18px; min-width: 18px; padding: 0 6px; text-align: center; }
 main { background: var(--ground); margin: 8px 8px 8px 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--ring); min-width: 0; }
 .page { max-width: 880px; margin: 0 auto; padding: 36px 32px 64px; }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.head > h1.grow { flex-basis: max-content; }
 .lede { color: var(--soft); margin-bottom: 24px; }
 
 .card, .panel { background: var(--raised); border-radius: 14px; box-shadow: var(--panel-shadow); }
@@ -119,8 +125,12 @@ dialog form, dialog .body { padding: 20px; display: flex; flex-direction: column
 @media (max-width: 760px) {
   body { font-size: 15px; }
   .shell { display: block; }
-  nav { height: auto; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; background: var(--side); z-index: 5; border-bottom: 1px solid var(--rule); }
-  .brand { padding: 4px 6px; }
+  nav { height: auto; padding: 8px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--side); z-index: 5; border-bottom: 1px solid var(--rule); }
+  .brand { padding: 4px 6px; align-self: center; white-space: nowrap; }
+  .foot { justify-content: flex-end; align-items: center; }
+  .foot button { padding: 0 8px; }
+  .foot .language-picker { display: flex; justify-content: flex-end; flex-basis: auto; }
+  .foot button, .foot select { height: 32px; min-height: 0; }
   .links { grid-row: 2; grid-column: 1 / -1; flex-direction: row; overflow-x: auto; padding: 2px 2px 4px; }
   .links a { padding: 8px 12px; }
   main { margin: 0; border-radius: 0; box-shadow: none; min-height: 100dvh; }
@@ -176,7 +186,7 @@ a:not(.button) { color: var(--accent); }
 .problems p { margin-top: 2px; }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 code { overflow-wrap: anywhere; }
-.services { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.services { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
 .services button { text-align: left; white-space: normal; padding: 12px; min-height: 62px; }
 .services button > span.grow { display: flex; flex-direction: column; }
 .services .svc { font-weight: 600; }
@@ -199,7 +209,13 @@ button.choice .small { font-weight: 400; }
 .connect .copy pre { padding: 6px 12px; }
 details.more > summary { width: fit-content; }
 details.more > summary::before { content: "› "; }
-@media (max-width: 760px) { .checklist .inner { padding-left: 16px; } .services { grid-template-columns: 1fr 1fr; } .choices { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .checklist .inner { padding-left: 16px; } .choices { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  nav .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .foot { gap: 2px; }
+  .foot button { font-size: 14px; padding-inline: 6px; }
+  .head:has(select) > h1.grow { flex-basis: 100%; }
+}
 @media (prefers-color-scheme: dark) { :root.auto {
   color-scheme: dark;
   --ground: #161718; --side: #0c0d0d; --field: #252729; --raised: #1f2122;
@@ -212,3 +228,16 @@ details.more > summary::before { content: "› "; }
   --lifted-shadow: 0 0 0 1px var(--ring), inset 0 1px 0 #ffffff0d, 0 2px 8px #00000080;
   --dialog-shadow: 0 0 0 1px #ffffff1a, 0 32px 80px -12px #000000d9;
 } }
+/* Japanese needs its own faces (no downloads: the CSP allows none), more leading and no tightened headings. */
+:lang(ja) body, body:lang(ja) { font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; line-height: 1.6; line-break: strict; }
+:lang(ja) h1 { letter-spacing: 0; line-height: 32px; }
+:lang(ja) :is(h1, h2, h3, strong, button, .button) { word-break: auto-phrase; }
+:lang(ja) .small { line-height: 1.6; }
+:lang(ja) .brand { word-break: keep-all; font-size: 13.5px; }
+nav:lang(ja) .brand { padding-inline: 6px 0; }
+/* Longer labels wrap instead of pushing a narrow screen sideways. */
+@media (max-width: 760px) {
+  :lang(ja) :is(button, .button, .pill) { white-space: normal; }
+  :lang(ja) :is(button, .button):not(.choice, .grid button) { height: auto; min-height: 38px; padding-block: 4px; line-height: 1.4; }
+  :lang(ja) :is(button.big, .login button) { min-height: 44px; }
+}
